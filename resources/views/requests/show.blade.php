@@ -62,6 +62,9 @@
                             @endforeach
                         </dl>
                         <x-link-arrow :href="route('students.show', $studentCard['id'])">Ver ficha del estudiante</x-link-arrow>
+                        @if($interventionUrl)
+                            <x-link-arrow :href="$interventionUrl" icon="clipboard-list">Registrar intervención</x-link-arrow>
+                        @endif
                     </x-section>
                 @endif
 
