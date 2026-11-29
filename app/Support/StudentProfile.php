@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\AcademicRecord;
 use App\Models\AcademicTerm;
 use App\Models\CommitteeRequest;
+use App\Models\Internship;
 use App\Models\Intervention;
 use App\Models\Student;
 use App\Models\User;
@@ -79,7 +80,7 @@ class StudentProfile
             ])->all(),
             'timeline' => self::timeline($student),
             'theses' => self::theses($student),
-            'internships' => self::internships($student),
+            'internships' => self::internships($student, $viewer),
             'requests' => self::requests($student),
             'progress' => [
                 'percent' => $latest ? (int) round((float) $latest->porcentaje_avance) : 0,
@@ -233,18 +234,23 @@ class StudentProfile
         })->all();
     }
 
-    private static function internships(Student $student): array
+    /** Práctica empresarial con sus seguimientos (RF-23) y apreciaciones (RF-24); `manageUrl` si el usuario puede abrirla. */
+    private static function internships(Student $student, ?User $viewer): array
     {
-        return $student->internships()->with(['company', 'asesor'])->get()->map(function ($internship) {
-            $finished = $internship->fecha_fin && $internship->fecha_fin->isPast();
+        return $student->internships()->with(['company', 'asesor', 'term'])->latest('fecha_inicio')->get()->map(function (Internship $internship) use ($viewer) {
+            $finished = $internship->isFinished();
 
             return [
                 'title' => 'Práctica empresarial · '.$internship->company->nombre,
                 'meta' => 'Asesor: '.($internship->asesor ? 'Prof. '.$internship->asesor->name : 'sin asignar')
+                    .' · '.($internship->term?->codigo ?? 'sin periodo')
                     .' · '.$internship->fecha_inicio->isoFormat('MMM YYYY').' – '
                     .($internship->fecha_fin ? $internship->fecha_fin->isoFormat('MMM YYYY') : 'en curso'),
                 'status' => $finished ? 'Finalizada' : 'En curso',
                 'tone' => $finished ? 'success' : 'info',
+                'followUps' => InternshipDetail::followUps($internship),
+                'appraisals' => InternshipDetail::appraisals($internship),
+                'manageUrl' => $viewer?->can('view', $internship) ? route('internships.manage', $internship) : null,
             ];
         })->all();
     }

@@ -186,12 +186,29 @@
                     @endif
                     @forelse($internships as $process)
                         @if($loop->first)<ul class="flex flex-col border-t border-[var(--trz-linea)]">@endif
-                        <li class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--trz-linea)] py-4">
-                            <div class="flex flex-col gap-0.5">
-                                <p class="text-base font-semibold text-[var(--trz-tinta)]">{{ $process['title'] }}</p>
-                                <p class="text-sm text-[var(--trz-texto-2)]">{{ $process['meta'] }}</p>
+                        <li class="flex flex-col gap-6 border-b border-[var(--trz-linea)] py-5">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex flex-col gap-0.5">
+                                    <p class="text-base font-semibold text-[var(--trz-tinta)]">{{ $process['title'] }}</p>
+                                    <p class="text-sm text-[var(--trz-texto-2)]">{{ $process['meta'] }}</p>
+                                </div>
+                                <div class="flex shrink-0 items-center gap-4">
+                                    <x-status-badge :text="$process['status']" :tone="$process['tone']" />
+                                    @if($process['manageUrl'])
+                                        <x-link-arrow :href="$process['manageUrl']" class="print:hidden">Abrir práctica</x-link-arrow>
+                                    @endif
+                                </div>
                             </div>
-                            <x-status-badge :text="$process['status']" :tone="$process['tone']" />
+                            <div class="grid grid-cols-1 items-start gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+                                <div class="flex flex-col gap-3">
+                                    <h3 class="text-base font-semibold text-[var(--trz-tinta)]">Seguimientos del asesor</h3>
+                                    @include('internships.partials.follow-ups', ['followUps' => $process['followUps']])
+                                </div>
+                                <div class="flex flex-col gap-3">
+                                    <h3 class="text-base font-semibold text-[var(--trz-tinta)]">Apreciaciones finales</h3>
+                                    @include('internships.partials.appraisals', ['appraisals' => $process['appraisals']])
+                                </div>
+                            </div>
                         </li>
                         @if($loop->last)</ul>@endif
                     @empty
