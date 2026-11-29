@@ -111,8 +111,12 @@ class DemoSeeder extends Seeder
             );
         }
 
-        Thesis::updateOrCreate(['student_id' => $juan->id, 'term_id' => $term->id], [
+        $thesis = Thesis::updateOrCreate(['student_id' => $juan->id, 'term_id' => $term->id], [
             'modalidad' => 'pasantia', 'estado' => 'en_desarrollo', 'director_id' => $profesor->id,
+        ]);
+        // Traza del alta (RF-18/RF-20): Coordinación la registró al aprobarse la propuesta.
+        $thesis->statusHistory()->firstOrCreate(['estado_anterior' => null, 'estado_nuevo' => 'en_desarrollo'], [
+            'user_id' => User::where('email', 'coordinacion@unal.edu.co')->value('id'), 'fecha' => '2026-08-03 09:00',
         ]);
 
         $internship = Internship::updateOrCreate(
