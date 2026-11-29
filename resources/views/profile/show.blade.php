@@ -33,6 +33,19 @@
                 <div><x-button variant="primary" type="submit" class="min-h-12 w-full sm:w-[220px]">Guardar cambios</x-button></div>
             </form>
 
+            @if($contact)
+                <form id="perfil-ingreso" method="POST" action="{{ route('admission-profile.update-own') }}" class="flex scroll-mt-24 flex-col gap-6 border-t border-[var(--trz-linea)] pt-10 lg:col-start-1">
+                    @csrf
+                    @method('PUT')
+                    <div class="flex flex-col gap-1.5">
+                        <h2 class="text-[22px] font-semibold text-[var(--trz-tinta)] sm:text-[26px]">Perfil de ingreso</h2>
+                        <p class="text-[15px] text-[var(--trz-texto-2)]">Su colegio de egreso y los puntajes con los que ingresó al programa. Cada cambio queda registrado en la bitácora.</p>
+                    </div>
+                    @include('admission-profile.fields')
+                    <div><x-button variant="primary" type="submit" class="min-h-12 w-full sm:w-[260px]">Guardar perfil de ingreso</x-button></div>
+                </form>
+            @endif
+
             <aside class="flex flex-col gap-10">
                 @if($student)
                     <x-section title="Información académica">
