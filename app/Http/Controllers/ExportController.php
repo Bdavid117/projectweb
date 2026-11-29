@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicTerm;
+use App\Models\Student;
 use App\Models\User;
+use App\Support\StudentDossier;
 use App\Support\StudentRoster;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -27,6 +29,85 @@ class ExportController extends Controller
         return $this->isPdf($request)
             ? $this->listPdf($rows, $this->describeFilters($filters), $user->name)
             : $this->listExcel($rows);
+    }
+
+    /** Exporta la ficha de un estudiante, sin los campos sensibles (RF-39, RNF-05). */
+    public function student(Request $request, Student $student): StreamedResponse|Response
+    {
+        $this->authorize('view', $student);
+
+        $data = StudentDossier::build($student);
+        $filename = 'ficha-'.$student->codigo.'-'.now()->format('Ymd-His');
+
+        return $this->isPdf($request)
+            ? $this->pdf(view('exports.student', $data + ['exportedBy' => $request->user()->name, 'exportedAt' => now()->format('d/m/Y H:i')])->render(), $filename.'.pdf')
+            : $this->fichaExcel($data, $filename.'.xlsx');
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function fichaExcel(array $data, string $filename): StreamedResponse
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Ficha');
+        $row = 1;
+
+        $sheet->setCellValue('A'.$row, 'Ficha del estudiante · '.$data['name']);
+        $sheet->getStyle('A'.$row)->getFont()->setBold(true)->setSize(14);
+        $row += 2;
+
+        foreach ($data['identidad'] as $label => $value) {
+            $sheet->setCellValue('A'.$row, $label);
+            $sheet->setCellValue('B'.$row, (string) $value);
+            $sheet->getStyle('A'.$row)->getFont()->setBold(true);
+            $row++;
+        }
+        $row++;
+
+        $this->excelSection($sheet, $row, 'Historia académica', ['Periodo', 'PAPA', 'Promedio', 'Créditos', 'Avance'], $data['historia']);
+        $this->excelSection($sheet, $row, 'Experiencias formativas', ['Nombre', 'Categoría', 'Periodo', 'Estado'], $data['experiencias']);
+        $this->excelSection($sheet, $row, 'Trabajo de grado', ['Modalidad', 'Director', 'Periodo', 'Estado'], $data['trabajoGrado']);
+        $this->excelSection($sheet, $row, 'Práctica empresarial', ['Empresa', 'Asesor', 'Periodo', 'Estado'], $data['practica']);
+        $this->excelSection($sheet, $row, 'Solicitudes ante el comité', ['Fecha', 'Tipo', 'Periodo', 'Estado'], $data['solicitudes']);
+        $this->excelSection($sheet, $row, 'Tutorías', ['Fecha', 'Motivo'], $data['tutorias']);
+
+        foreach (range('A', 'E') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+
+        return $this->download(
+            fn () => (new Xlsx($spreadsheet))->save('php://output'),
+            $filename,
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        );
+    }
+
+    /**
+     * @param  list<string>  $headers
+     * @param  list<array<string, string>>  $rows
+     */
+    private function excelSection($sheet, int &$row, string $title, array $headers, array $rows): void
+    {
+        $sheet->setCellValue('A'.$row, $title);
+        $sheet->getStyle('A'.$row)->getFont()->setBold(true)->setSize(12);
+        $row++;
+
+        if ($rows === []) {
+            $sheet->setCellValue('A'.$row, 'Sin registros.');
+            $row += 2;
+
+            return;
+        }
+
+        $sheet->fromArray($headers, null, 'A'.$row);
+        $sheet->getStyle('A'.$row.':'.chr(ord('A') + count($headers) - 1).$row)->getFont()->setBold(true);
+        $row++;
+
+        foreach ($rows as $data) {
+            $sheet->fromArray(array_values($data), null, 'A'.$row);
+            $row++;
+        }
+        $row++;
     }
 
     private function isPdf(Request $request): bool

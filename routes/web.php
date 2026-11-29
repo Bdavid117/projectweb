@@ -51,6 +51,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/estudiantes', [StudentController::class, 'index'])->name('students.index');
         Route::get('/estudiantes/exportar', [ExportController::class, 'students'])->name('students.export');
         Route::get('/estudiantes/{student}', [StudentController::class, 'show'])->name('students.show');
+        Route::get('/estudiantes/{student}/exportar', [ExportController::class, 'student'])->name('students.ficha-export');
     });
 
     Route::get('/mis-asesorias', [AdvisoryController::class, 'index'])->middleware('role:profesor')->name('advisories.index');
