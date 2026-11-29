@@ -40,8 +40,7 @@ class NotificationTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->signInSeeded(Role::Estudiante);
-        // Su solicitud y la alerta abierta de seguimiento (#47).
-        $this->getJson('/notificaciones')->assertOk()->assertJsonPath('count', 2);
+        $this->getJson('/notificaciones')->assertOk()->assertJsonPath('count', 1);
 
         $this->signInSeeded(Role::Profesor);
         $this->getJson('/notificaciones')->assertOk()->assertJsonPath('count', 0)
@@ -57,7 +56,7 @@ class NotificationTest extends TestCase
         $page = $this->get('/perfil')->getContent();
 
         // El número y la lista viajan en la propia página; el navegador ya no pide /notificaciones al cargar.
-        $this->assertMatchesRegularExpression("/x-data=\"notifications\\('[^']*\\/notificaciones', 2, '[^']*\\/notificaciones\\/leidas'\\)\"/", $page);
+        $this->assertMatchesRegularExpression("/x-data=\"notifications\\('[^']*\\/notificaciones', 1\\)\"/", $page);
         $this->assertStringContainsString($list, $page);
         $this->assertStringNotContainsString('Cargando…', $page);
     }
@@ -69,7 +68,7 @@ class NotificationTest extends TestCase
 
         $page = $this->get('/panel')->getContent();
 
-        $this->assertMatchesRegularExpression("/x-data=\"notifications\\('[^']*\\/notificaciones', 0, '[^']*\\/notificaciones\\/leidas'\\)\"/", $page);
+        $this->assertMatchesRegularExpression("/x-data=\"notifications\\('[^']*\\/notificaciones', 0\\)\"/", $page);
         $this->assertStringContainsString('No tiene notificaciones pendientes.', $page);
         $this->assertMatchesRegularExpression('/x-text="count"\s+style="display: none"/', $page);
     }

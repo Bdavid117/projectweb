@@ -3,15 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
-use App\Models\AuditLog;
+use App\Models\AcademicTerm;
+use App\Models\Company;
+use App\Models\ExperienceType;
 use App\Models\ImportBatch;
 use App\Models\RequestStatusHistory;
+use App\Models\RequestType;
+use App\Models\School;
 use App\Models\User;
-use App\Support\AuditActions;
 use App\Support\Input;
 use App\Support\Labels;
 use App\Support\Navigation;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -49,56 +51,42 @@ class AdminController extends Controller
         ]);
     }
 
-    /**
-     * Bitácora (RF-40): por defecto, las acciones registradas en `audit_logs` (cuentas, catálogos, perfil, experiencias,
-     * tutorías, alertas, intervenciones…); con ?fuente=solicitudes, los cambios de estado de las solicitudes.
-     */
-    public function audit(Request $request): View
+    public function catalogs(Request $request): View
     {
-        $source = Input::text($request, 'fuente') === 'solicitudes' ? 'solicitudes' : 'acciones';
-        $filters = ['grupo' => Input::text($request, 'grupo'), 'q' => Input::text($request, 'q')];
-
-        return view('admin.bitacora.index', [
-            ...$this->shell($request, 'bitacora'),
-            'source' => $source,
-            'filters' => $filters,
-            'groupOptions' => AuditActions::GROUPS,
-            'entries' => $source === 'solicitudes' ? $this->requestHistory() : $this->auditLogs($filters),
+        return view('admin.catalogos.index', [
+            ...$this->shell($request, 'catalogos'),
+            'catalogs' => [
+                ['title' => 'Periodos académicos', 'columns' => ['Código', 'Inicio', 'Fin'], 'rows' => AcademicTerm::orderByDesc('fecha_inicio')->get()
+                    ->map(fn (AcademicTerm $t) => [$t->codigo, Labels::date($t->fecha_inicio), Labels::date($t->fecha_fin)])->all()],
+                ['title' => 'Tipos de solicitud', 'columns' => ['Nombre', 'Descripción'], 'rows' => RequestType::orderBy('nombre')->get()
+                    ->map(fn (RequestType $t) => [$t->nombre, $t->descripcion ?? '—'])->all()],
+                ['title' => 'Tipos de experiencia', 'columns' => ['Nombre', 'Categoría'], 'rows' => ExperienceType::orderBy('categoria')->orderBy('nombre')->get()
+                    ->map(fn (ExperienceType $t) => [$t->nombre, $t->categoria])->all()],
+                ['title' => 'Colegios', 'columns' => ['Nombre', 'Carácter', 'Municipio'], 'rows' => School::orderBy('nombre')->get()
+                    ->map(fn (School $s) => [$s->nombre, ['publico' => 'Público', 'privado' => 'Privado'][$s->caracter] ?? ucfirst($s->caracter), $s->municipio ?? '—'])->all()],
+                ['title' => 'Empresas', 'columns' => ['Nombre', 'Sector', 'Ciudad'], 'rows' => Company::orderBy('nombre')->get()
+                    ->map(fn (Company $c) => [$c->nombre, $c->sector ?? '—', $c->ciudad ?? '—'])->all()],
+            ],
         ]);
     }
 
-    private function auditLogs(array $filters): LengthAwarePaginator
+    public function audit(Request $request): View
     {
-        return AuditLog::with('user')
-            ->when(array_key_exists($filters['grupo'], AuditActions::GROUPS), fn ($q) => $q->where('accion', 'like', AuditActions::pattern($filters['grupo'])))
-            ->when($filters['q'] !== '', function ($query) use ($filters) {
-                $like = '%'.addcslashes($filters['q'], '\\%_').'%';
-                $query->whereHas('user', fn ($w) => $w->where('name', 'ilike', $like)->orWhere('email', 'ilike', $like));
-            })
-            ->latest('created_at')->latest('id')
-            ->paginate(config('program.page_size'))->withQueryString()
-            ->through(fn (AuditLog $log) => [
-                'when' => $log->created_at->format('d/m/Y H:i'),
-                'who' => $log->user?->name ?? 'Sistema',
-                'what' => AuditActions::label($log->accion),
-                'subject' => AuditActions::subject($log->auditable_type, $log->auditable_id),
-                'changes' => AuditActions::changes($log->valores_anteriores, $log->valores_nuevos),
-            ]);
-    }
-
-    private function requestHistory(): LengthAwarePaginator
-    {
-        return RequestStatusHistory::with(['request.type', 'user'])
+        $entries = RequestStatusHistory::with(['request.type', 'user'])
             ->latest('fecha')->latest('id')
-            ->paginate(config('program.page_size'))->withQueryString()
-            ->through(fn (RequestStatusHistory $h) => [
+            ->paginate(config('program.page_size'))->withQueryString();
+
+        return view('admin.bitacora.index', [
+            ...$this->shell($request, 'bitacora'),
+            'entries' => $entries->through(fn (RequestStatusHistory $h) => [
                 'when' => $h->fecha->format('d/m/Y H:i'),
                 'who' => $h->user->name,
                 'what' => 'Solicitud #'.$h->request_id.' · '.($h->request->type->nombre ?? 'sin tipo'),
                 'from' => $h->estado_anterior ? Labels::stateLabel($h->estado_anterior) : 'Nueva',
                 'to' => Labels::stateLabel($h->estado_nuevo),
                 'url' => route('requests.show', $h->request_id),
-            ]);
+            ]),
+        ]);
     }
 
     /** @return array{user: array, navGroups: array} */

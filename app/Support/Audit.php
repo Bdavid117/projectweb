@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\AuditLog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class Audit
 {
@@ -23,12 +22,9 @@ class Audit
         }
 
         $old = array_intersect_key($model->getOriginal(), $dirty);
+        $model->save();
 
-        // El cambio y su rastro van juntos: si falla el registro en la bitácora, el cambio se revierte (#38).
-        DB::transaction(function () use ($request, $model, $accion, $old, $dirty) {
-            $model->save();
-            self::log($request, $model, $accion, $old, $dirty);
-        });
+        self::log($request, $model, $accion, $old, $dirty);
     }
 
     /** Asienta un hecho que no es una actualización de campos (alta o baja de un registro). */

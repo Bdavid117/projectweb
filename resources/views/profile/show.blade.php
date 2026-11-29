@@ -18,7 +18,6 @@
                     <x-form-field label="Ciudad" name="ciudad" autocomplete="address-level2" :value="$contact?->ciudad" placeholder="Ej. Manizales" />
                 </div>
                 <x-form-field label="Dirección" name="direccion" autocomplete="street-address" :value="$contact?->direccion" />
-                <x-form-field label="Contraseña actual" name="current_password" type="password" autocomplete="current-password" help="Solo es necesaria si cambia el correo electrónico, porque es su usuario de acceso." />
 
                 <dl class="grid grid-cols-1 gap-5 border-y border-[var(--trz-linea)] py-4 sm:grid-cols-2">
                     <div class="flex flex-col gap-1">
@@ -33,19 +32,6 @@
 
                 <div><x-button variant="primary" type="submit" class="min-h-12 w-full sm:w-[220px]">Guardar cambios</x-button></div>
             </form>
-
-            @if($contact)
-                <form id="perfil-ingreso" method="POST" action="{{ route('admission-profile.update-own') }}" class="flex scroll-mt-24 flex-col gap-6 border-t border-[var(--trz-linea)] pt-10 lg:col-start-1">
-                    @csrf
-                    @method('PUT')
-                    <div class="flex flex-col gap-1.5">
-                        <h2 class="text-[22px] font-semibold text-[var(--trz-tinta)] sm:text-[26px]">Perfil de ingreso</h2>
-                        <p class="text-[15px] text-[var(--trz-texto-2)]">Su colegio de egreso y los puntajes con los que ingresó al programa. Cada cambio queda registrado en la bitácora.</p>
-                    </div>
-                    @include('admission-profile.fields')
-                    <div><x-button variant="primary" type="submit" class="min-h-12 w-full sm:w-[260px]">Guardar perfil de ingreso</x-button></div>
-                </form>
-            @endif
 
             <aside class="flex flex-col gap-10">
                 @if($student)
@@ -63,7 +49,7 @@
 
                 <x-section title="Acciones rápidas">
                     <ul class="flex flex-col border-t border-[var(--trz-linea)]">
-                        @foreach([['file-text', 'Mis solicitudes', route('requests.index', [], false)], ['sparkles', 'Mis experiencias', route('experiencias.index', [], false)], ['graduation-cap', 'Mi trabajo de grado', route('thesis.show', [], false)], ['book-open', 'Mi historia académica', route('academic-history.index', [], false)], ['briefcase', 'Mi práctica', route('internship.show', [], false)]] as [$icon, $label, $href])
+                        @foreach([['file-text', 'Mis solicitudes', '/solicitudes'], ['sparkles', 'Mis experiencias', '/experiencias'], ['graduation-cap', 'Mi trabajo de grado', '/trabajo-de-grado'], ['book-open', 'Mi historia académica', '/historia-academica'], ['briefcase', 'Mi práctica', '/practica']] as [$icon, $label, $href])
                             <li class="border-b border-[var(--trz-linea)]">
                                 <a href="{{ $href }}" class="flex items-center gap-3.5 py-3.5 hover:bg-[var(--trz-hilo-fondo)]">
                                     <x-ui-icon :name="$icon" class="h-[22px] w-[22px] shrink-0 text-[var(--trz-hilo-texto)]" />

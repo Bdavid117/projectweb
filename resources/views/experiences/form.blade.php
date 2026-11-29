@@ -16,7 +16,7 @@
         <div class="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_420px]">
             <div class="flex flex-col gap-6">
                 <form method="POST" action="{{ $editing ? route('experiencias.update', $experience) : route('experiencias.store') }}" class="flex flex-col gap-6"
-                    x-data="{ typeId: @js(\App\Support\Input::old('experience_type_id', $experience?->experience_type_id)), categories: @js($typeCategories), byCategory: @js($fieldsByCategory), fields() { return this.byCategory[this.categories[this.typeId]] ?? {}; }, has(f) { return f in this.fields(); }, required(f) { return this.fields()[f] === true; } }"
+                    x-data="{ typeId: @js((string) old('experience_type_id', $experience?->experience_type_id)), categories: @js($typeCategories), byCategory: @js($fieldsByCategory), fields() { return this.byCategory[this.categories[this.typeId]] ?? {}; }, has(f) { return f in this.fields(); }, required(f) { return this.fields()[f] === true; } }"
                     @change="if ($event.target.name === 'experience_type_id') typeId = $event.target.value">
                     @csrf
                     @if($editing)
@@ -28,7 +28,7 @@
                         @foreach($types as $category => $group)
                             <optgroup label="{{ $category }}">
                                 @foreach($group as $type)
-                                    <option value="{{ $type->id }}" @selected(\App\Support\Input::old('experience_type_id', $experience?->experience_type_id) === (string) $type->id)>{{ $type->nombre }}</option>
+                                    <option value="{{ $type->id }}" @selected((string) old('experience_type_id', $experience?->experience_type_id) === (string) $type->id)>{{ $type->nombre }}</option>
                                 @endforeach
                             </optgroup>
                         @endforeach
@@ -66,7 +66,7 @@
                                 <x-form-field label="Docente responsable" name="docente_id" type="select">
                                     <option value="">Sin docente asociado</option>
                                     @foreach($teachers as $id => $name)
-                                        <option value="{{ $id }}" @selected(\App\Support\Input::old('docente_id', $experience?->docente_id) === (string) $id)>{{ $name }}</option>
+                                        <option value="{{ $id }}" @selected((string) old('docente_id', $experience?->docente_id) === (string) $id)>{{ $name }}</option>
                                     @endforeach
                                 </x-form-field>
                                 <p x-show="required('docente_id')" x-cloak class="text-[13px] text-[var(--trz-texto-2)]">Obligatorio para este tipo</p>

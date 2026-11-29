@@ -57,9 +57,6 @@
         </section>
 
         <section class="flex w-full max-w-[480px] flex-col gap-5 lg:max-w-none">
-            @if(session('status'))
-                <x-flash :message="session('status')" />
-            @endif
             <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-5" novalidate>
                 @csrf
                 <div class="flex flex-col gap-2">
@@ -72,7 +69,7 @@
 
                 <x-button variant="primary" type="submit" class="mt-1 w-full min-h-12" data-busy-label="Ingresando…">Ingresar</x-button>
 
-                <a href="{{ route('password.request') }}" class="inline-flex w-fit items-center text-[15px] font-semibold text-[var(--trz-hilo-texto)] hover:underline max-md:-my-2.5 max-md:min-h-11">¿Olvidó su contraseña?</a>
+                <a href="#" class="inline-flex w-fit items-center text-[15px] font-semibold text-[var(--trz-hilo-texto)] hover:underline max-md:-my-2.5 max-md:min-h-11">¿Olvidó su contraseña?</a>
             </form>
 
             <p class="text-[13px] text-[var(--trz-texto-2)]">Las contraseñas se almacenan cifradas.</p>

@@ -3,11 +3,12 @@
 @endphp
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="Usuarios y roles · Trayectoria Estudiantil">
     <x-page>
-        <x-page-header title="Usuarios y roles" :subtitle="$users->total().' cuentas con acceso al sistema: '.$summary.'.'">
-            <x-slot:actions>
-                <x-button variant="primary" icon="user-plus" :href="route('users.create')">Crear usuario</x-button>
-            </x-slot:actions>
-        </x-page-header>
+        <x-page-header title="Usuarios y roles" :subtitle="$users->total().' cuentas con acceso al sistema: '.$summary.'.'" />
+
+        <div class="flex items-center gap-3 rounded-[var(--radius-lg)] bg-[var(--trz-hilo-fondo)] px-4 py-3.5">
+            <x-ui-icon name="info" class="h-5 w-5 shrink-0 text-[var(--trz-hilo-texto)]" />
+            <p class="text-[15px] leading-snug text-[var(--trz-tinta)]">Por ahora esta pantalla es de solo lectura. Crear usuarios, cambiar roles y desactivar cuentas está planeado.</p>
+        </div>
 
         <x-filter-bar :action="route('users.index')">
             <x-search-field name="q" :value="$filters['q']" placeholder="Buscar por nombre o correo" />
@@ -25,8 +26,7 @@
                         <th scope="col" class="py-2.5 pr-4 text-left font-semibold">Nombre</th>
                         <th scope="col" class="px-4 py-2.5 text-left font-semibold">Correo</th>
                         <th scope="col" class="px-4 py-2.5 text-left font-semibold">Rol</th>
-                        <th scope="col" class="px-4 py-2.5 text-left font-semibold">Estado</th>
-                        <th scope="col" class="py-2.5 pl-4 text-right font-semibold"><span class="sr-only">Acciones</span></th>
+                        <th scope="col" class="py-2.5 pl-4 text-left font-semibold">Estado</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -35,8 +35,7 @@
                             <th scope="row" class="py-3.5 pr-4 text-left font-semibold text-[var(--trz-tinta)]">{{ $row->name }}</th>
                             <td class="px-4 py-3.5 text-[var(--trz-texto-2)]">{{ $row->email }}</td>
                             <td class="px-4 py-3.5 text-[var(--trz-tinta)]">{{ $row->role->label() }}</td>
-                            <td class="px-4 py-3.5"><x-status-badge :text="$row->active ? 'Activo' : 'Inactivo'" :tone="$row->active ? 'success' : 'neutral'" :icon="$row->active ? null : 'circle'" /></td>
-                            <td class="py-3.5 pl-4 text-right"><a href="{{ route('users.edit', $row) }}" class="font-semibold text-[var(--trz-hilo-texto)] hover:underline">Editar<span class="sr-only"> a {{ $row->name }}</span></a></td>
+                            <td class="py-3.5 pl-4"><x-status-badge :text="$row->active ? 'Activo' : 'Inactivo'" :tone="$row->active ? 'success' : 'neutral'" :icon="$row->active ? null : 'circle'" /></td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -50,7 +49,6 @@
                             <x-status-badge :text="$row->active ? 'Activo' : 'Inactivo'" :tone="$row->active ? 'success' : 'neutral'" :icon="$row->active ? null : 'circle'" />
                         </span>
                         <span class="text-[13px] text-[var(--trz-texto-2)]">{{ $row->email }} · {{ $row->role->label() }}</span>
-                        <a href="{{ route('users.edit', $row) }}" class="text-[15px] font-semibold text-[var(--trz-hilo-texto)] hover:underline">Editar<span class="sr-only"> a {{ $row->name }}</span></a>
                     </li>
                 @endforeach
             </ul>

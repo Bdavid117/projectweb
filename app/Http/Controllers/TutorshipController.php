@@ -7,7 +7,6 @@ use App\Http\Requests\StoreTutorshipRequest;
 use App\Models\AcademicTerm;
 use App\Models\Student;
 use App\Models\Tutorship;
-use App\Support\Audit;
 use App\Support\Labels;
 use App\Support\Navigation;
 use App\Support\StudentProfile;
@@ -26,8 +25,7 @@ class TutorshipController extends Controller
 
     public function store(StoreTutorshipRequest $request, Student $student): RedirectResponse
     {
-        $tutorship = $student->tutorships()->create($request->validated() + ['tutor_id' => $request->user()->id]);
-        Audit::log($request, $tutorship, 'tutoria.registrada', [], $request->validated());
+        $student->tutorships()->create($request->validated() + ['tutor_id' => $request->user()->id]);
 
         return redirect()->route('students.show', $student)->with('status', 'Tutoría registrada correctamente.');
     }
@@ -41,7 +39,7 @@ class TutorshipController extends Controller
 
     public function update(StoreTutorshipRequest $request, Tutorship $tutoria): RedirectResponse
     {
-        Audit::update($request, $tutoria, $request->validated(), 'tutoria.actualizada');
+        $tutoria->update($request->validated());
 
         return redirect()->route('students.show', $tutoria->student_id)->with('status', 'Tutoría actualizada correctamente.');
     }
@@ -49,7 +47,6 @@ class TutorshipController extends Controller
     public function destroy(Request $request, Tutorship $tutoria): RedirectResponse
     {
         $this->authorize('delete', $tutoria);
-        Audit::log($request, $tutoria, 'tutoria.eliminada', $tutoria->only(['student_id', 'tutor_id', 'motivo']));
         $tutoria->delete();
 
         return redirect()->route('students.show', $tutoria->student_id)->with('status', 'Tutoría eliminada.');
