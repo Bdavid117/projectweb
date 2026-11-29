@@ -115,10 +115,17 @@ class DemoSeeder extends Seeder
             'modalidad' => 'pasantia', 'estado' => 'en_desarrollo', 'director_id' => $profesor->id,
         ]);
 
-        Internship::updateOrCreate(
+        $internship = Internship::updateOrCreate(
             ['student_id' => $juan->id, 'company_id' => Company::where('nombre', 'Softlogic S.A.S.')->value('id')],
-            ['asesor_id' => $tutor->id, 'fecha_inicio' => '2026-07-01', 'fecha_fin' => '2026-12-15']
+            ['term_id' => $term->id, 'asesor_id' => $tutor->id, 'fecha_inicio' => '2026-07-01', 'fecha_fin' => '2026-12-15']
         );
+
+        foreach ([
+            ['2026-08-05', 'Primera visita: el estudiante se integró al equipo de desarrollo y tiene un plan de trabajo claro.'],
+            ['2026-09-16', 'Avance según lo previsto; el jefe destaca su autonomía en las tareas de integración de APIs.'],
+        ] as [$fecha, $observacion]) {
+            $internship->followUps()->updateOrCreate(['fecha' => $fecha], ['observacion' => $observacion, 'autor_id' => $tutor->id]);
+        }
 
         Alert::updateOrCreate(['student_id' => $juan->id, 'tipo' => 'caida_papa'], [
             'detalle' => 'Caída del PAPA frente al periodo anterior', 'fecha_deteccion' => '2026-09-12',
