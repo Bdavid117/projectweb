@@ -14,7 +14,7 @@
                 <div class="flex flex-col gap-10">
                     <x-section title="Detalles de la práctica">
                         <dl class="flex flex-col border-t border-[var(--trz-linea)]">
-                            @foreach([['Empresa', optional($internship->company)->nombre ?? 'No asignada'], ['Asesor', optional($internship->asesor)->name ?? 'No asignado'], ['Fecha de inicio', \App\Support\Labels::date($internship->fecha_inicio)], ['Fecha de fin', $internship->fecha_fin ? \App\Support\Labels::date($internship->fecha_fin) : 'En curso']] as [$label, $value])
+                            @foreach([['Empresa', optional($internship->company)->nombre ?? 'No asignada'], ['Asesor', optional($internship->asesor)->name ?? 'No asignado'], ['Periodo', optional($internship->term)->codigo ?? 'Sin periodo'], ['Fecha de inicio', \App\Support\Labels::date($internship->fecha_inicio)], ['Fecha de fin', $internship->fecha_fin ? \App\Support\Labels::date($internship->fecha_fin) : 'En curso']] as [$label, $value])
                                 <div class="flex flex-col gap-1 border-b border-[var(--trz-linea)] py-3.5 sm:flex-row sm:items-start sm:gap-6">
                                     <dt class="text-sm text-[var(--trz-texto-2)] sm:w-[190px] sm:shrink-0 sm:pt-0.5">{{ $label }}</dt>
                                     <dd class="text-base font-semibold text-[var(--trz-tinta)]">{{ $value }}</dd>
@@ -37,13 +37,15 @@
                                 <dt class="text-sm text-[var(--trz-texto-2)] sm:w-[190px] sm:shrink-0 sm:pt-0.5">Actividades</dt>
                                 <dd class="text-base leading-relaxed text-[var(--trz-tinta)]">{{ $internship->actividades ?? 'Sin actividades registradas.' }}</dd>
                             </div>
-                            @foreach([['Apreciación del jefe', $internship->apreciacion_jefe], ['Apreciación del asesor', $internship->apreciacion_asesor]] as [$label, $value])
-                                <div class="flex flex-col gap-1 border-b border-[var(--trz-linea)] py-3 sm:flex-row sm:items-start sm:gap-6">
-                                    <dt class="text-sm text-[var(--trz-texto-2)] sm:w-[190px] sm:shrink-0 sm:pt-1.5">{{ $label }}</dt>
-                                    <dd class="text-base leading-relaxed text-[var(--trz-tinta)]">@if($value === null)<x-status-badge text="Pendiente" tone="warning" />@else{{ $value }}@endif</dd>
-                                </div>
-                            @endforeach
                         </dl>
+                    </x-section>
+
+                    <x-section title="Seguimientos del asesor" note="Las observaciones de su asesor durante la práctica.">
+                        @include('internships.partials.follow-ups', ['followUps' => $followUps])
+                    </x-section>
+
+                    <x-section title="Apreciaciones finales" note="La de su jefe inmediato y la de su asesor, cada una con su fecha.">
+                        @include('internships.partials.appraisals', ['appraisals' => $appraisals])
                     </x-section>
                 </div>
 

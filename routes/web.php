@@ -5,8 +5,11 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdvisoryController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\ExperienceController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InternshipController;
+use App\Http\Controllers\InternshipFollowUpController;
+use App\Http\Controllers\InternshipManagementController;
 use App\Http\Controllers\InterventionController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\MyTutorController;
@@ -16,6 +19,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\ThesisController;
+use App\Http\Controllers\ThesisManagementController;
 use App\Http\Controllers\TutorRequestController;
 use App\Http\Controllers\TutorshipController;
 use Illuminate\Support\Facades\Route;
@@ -48,7 +52,9 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:profesor,coordinacion')->group(function () {
         Route::get('/estudiantes', [StudentController::class, 'index'])->name('students.index');
+        Route::get('/estudiantes/exportar', [ExportController::class, 'students'])->name('students.export');
         Route::get('/estudiantes/{student}', [StudentController::class, 'show'])->name('students.show');
+        Route::get('/estudiantes/{student}/exportar', [ExportController::class, 'student'])->name('students.ficha-export');
     });
 
     Route::get('/mis-asesorias', [AdvisoryController::class, 'index'])->middleware('role:profesor')->name('advisories.index');
@@ -113,6 +119,36 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:coordinacion')->group(function () {
         Route::post('/solicitudes/{solicitud}/revision', [RequestController::class, 'startReview'])->name('requests.review');
         Route::post('/solicitudes/{solicitud}/decision', [RequestController::class, 'decide'])->name('requests.decision');
+    });
+
+    // RF-21: Coordinación registra la práctica empresarial desde la ficha del estudiante.
+    Route::middleware('role:coordinacion')->group(function () {
+        Route::get('/estudiantes/{student}/practica/crear', [InternshipManagementController::class, 'create'])->name('internships.create');
+        Route::post('/estudiantes/{student}/practica', [InternshipManagementController::class, 'store'])->name('internships.store');
+        // RF-18: alta del trabajo de grado al aprobarse la propuesta.
+        Route::get('/estudiantes/{student}/trabajo-de-grado/crear', [ThesisManagementController::class, 'create'])->name('theses.create');
+        Route::post('/estudiantes/{student}/trabajo-de-grado', [ThesisManagementController::class, 'store'])->name('theses.store');
+    });
+
+    // El asesor ve solo la práctica que asesora (no la ficha, que exige el vínculo de tutoría aceptado); Coordinación ve todas.
+    Route::get('/mis-practicas', [InternshipManagementController::class, 'index'])->middleware('role:profesor')->name('internships.index');
+    // El director y el codirector ven solo el trabajo que dirigen (no la ficha, que exige el vínculo de tutoría aceptado).
+    Route::get('/mis-trabajos-de-grado', [ThesisManagementController::class, 'index'])->middleware('role:profesor')->name('theses.index');
+    Route::get('/trabajos-de-grado/{trabajo}', [ThesisManagementController::class, 'show'])->middleware('role:profesor,coordinacion')->name('theses.manage');
+    // RF-20: cambio de estado por Coordinación o por el director, con traza.
+    Route::put('/trabajos-de-grado/{trabajo}/estado', [ThesisManagementController::class, 'changeStatus'])->middleware('role:profesor,coordinacion')->name('theses.status');
+
+    Route::get('/practicas/{practica}', [InternshipManagementController::class, 'show'])->middleware('role:profesor,coordinacion')->name('internships.manage');
+    // RF-24: apreciación final del jefe o del asesor, cada una con su fecha; la registran el asesor y Coordinación.
+    Route::put('/practicas/{practica}/apreciaciones/{tipo}', [InternshipManagementController::class, 'appraise'])
+        ->middleware('role:profesor,coordinacion')->whereIn('tipo', ['jefe', 'asesor'])->name('internships.appraise');
+
+    // RF-23: seguimientos periódicos del asesor; su autor los corrige o borra dentro de la ventana de edición.
+    Route::middleware('role:profesor')->group(function () {
+        Route::post('/practicas/{practica}/seguimientos', [InternshipFollowUpController::class, 'store'])->name('internship-follow-ups.store');
+        Route::get('/seguimientos/{seguimiento}/editar', [InternshipFollowUpController::class, 'edit'])->name('internship-follow-ups.edit');
+        Route::put('/seguimientos/{seguimiento}', [InternshipFollowUpController::class, 'update'])->name('internship-follow-ups.update');
+        Route::delete('/seguimientos/{seguimiento}', [InternshipFollowUpController::class, 'destroy'])->name('internship-follow-ups.destroy');
     });
 
     Route::get('/indicadores', [IndicatorController::class, 'index'])

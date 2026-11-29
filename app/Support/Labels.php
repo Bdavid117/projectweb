@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\AcademicTerm;
 use App\Models\CommitteeRequest;
+use App\Models\Thesis;
 use App\Models\TutorRequest;
 use Carbon\CarbonInterface;
 
@@ -38,10 +39,10 @@ class Labels
 
     public static function thesisModality(string $modalidad): string
     {
-        return match ($modalidad) {
-            'pasantia' => 'pasantía',
-            default => str_replace('_', ' ', $modalidad),
-        };
+        // En minúscula inicial porque va dentro de frases («modalidad pasantía»); quien la pone sola le aplica ucfirst.
+        $label = Thesis::modalityLabel($modalidad);
+
+        return mb_strtolower(mb_substr($label, 0, 1)).mb_substr($label, 1);
     }
 
     public static function stateLabel(string $estado): string

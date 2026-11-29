@@ -6,8 +6,10 @@ use App\Enums\Role;
 use App\Models\AcademicRecord;
 use App\Models\AcademicTerm;
 use App\Models\CommitteeRequest;
+use App\Models\Internship;
 use App\Models\Intervention;
 use App\Models\Student;
+use App\Models\Thesis;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -49,6 +51,7 @@ class StudentProfile
         $records = self::records($student);
         $latest = $records->last();
         $seesTutorships = in_array($viewer?->role, [Role::Profesor, Role::Coordinacion], true);
+        $canRegisterIntervention = $viewer && $viewer->can('create', [Intervention::class, $student]);
         $previous = $records->count() > 1 ? $records[$records->count() - 2] : null;
 
         // Orden de la issue: General, Académica, Experiencias, Trabajo de grado, Práctica, [Solicitudes], [Tutorías].
@@ -77,8 +80,8 @@ class StudentProfile
                 'advance' => (int) round((float) $r->porcentaje_avance),
             ])->all(),
             'timeline' => self::timeline($student),
-            'theses' => self::theses($student),
-            'internships' => self::internships($student),
+            'theses' => self::theses($student, $viewer),
+            'internships' => self::internships($student, $viewer),
             'requests' => self::requests($student),
             'progress' => [
                 'percent' => $latest ? (int) round((float) $latest->porcentaje_avance) : 0,
@@ -95,6 +98,9 @@ class StudentProfile
                 'reason' => $t->motivo,
                 'note' => (string) $t->observaciones,
                 'editUrl' => $viewer && $viewer->can('update', $t) ? route('tutorships.edit', $t) : null,
+                'interventionUrl' => $canRegisterIntervention
+                    ? route('interventions.create', ['student' => $student->id, 'origen' => 'tutoria', 'origen_id' => $t->id])
+                    : null,
             ])->all(),
             'interventions' => ! $seesTutorships ? [] : $student->interventions()->with('responsable')->latest('fecha')->latest('id')->get()->map(fn (Intervention $i) => [
                 'origen' => $i->origenLabel(),
@@ -211,36 +217,40 @@ class StudentProfile
             })->all();
     }
 
-    private static function theses(Student $student): array
+    /** Trabajos de grado (el vigente primero) con su traza de estados (RF-20); `manageUrl` si el usuario puede abrirlo. */
+    private static function theses(Student $student, ?User $viewer): array
     {
-        return $student->theses()->with(['director', 'term'])->get()->map(function ($thesis) {
-            [$status, $tone] = match ($thesis->estado) {
-                'en_desarrollo' => ['En desarrollo', 'warning'],
-                'finalizado' => ['Finalizado', 'success'],
-                default => [ucfirst(str_replace('_', ' ', $thesis->estado)), 'info'],
-            };
+        return $student->theses()->with(['director', 'term'])->orderByRaw("estado = 'cancelado'")->latest('id')->get()->map(function (Thesis $thesis) use ($viewer) {
+            [$status, $tone] = Thesis::statusBadge($thesis->estado);
 
             return [
                 'title' => 'Trabajo de grado · modalidad '.Labels::thesisModality($thesis->modalidad),
                 'meta' => 'Director: '.($thesis->director ? 'Prof. '.$thesis->director->name : 'sin asignar').' · '.$thesis->term->codigo.'S',
                 'status' => $status,
                 'tone' => $tone,
+                'history' => ThesisDetail::history($thesis),
+                'manageUrl' => $viewer?->can('view', $thesis) ? route('theses.manage', $thesis) : null,
             ];
         })->all();
     }
 
-    private static function internships(Student $student): array
+    /** Práctica empresarial con sus seguimientos (RF-23) y apreciaciones (RF-24); `manageUrl` si el usuario puede abrirla. */
+    private static function internships(Student $student, ?User $viewer): array
     {
-        return $student->internships()->with(['company', 'asesor'])->get()->map(function ($internship) {
-            $finished = $internship->fecha_fin && $internship->fecha_fin->isPast();
+        return $student->internships()->with(['company', 'asesor', 'term'])->latest('fecha_inicio')->get()->map(function (Internship $internship) use ($viewer) {
+            $finished = $internship->isFinished();
 
             return [
                 'title' => 'Práctica empresarial · '.$internship->company->nombre,
                 'meta' => 'Asesor: '.($internship->asesor ? 'Prof. '.$internship->asesor->name : 'sin asignar')
+                    .' · '.($internship->term?->codigo ?? 'sin periodo')
                     .' · '.$internship->fecha_inicio->isoFormat('MMM YYYY').' – '
                     .($internship->fecha_fin ? $internship->fecha_fin->isoFormat('MMM YYYY') : 'en curso'),
                 'status' => $finished ? 'Finalizada' : 'En curso',
                 'tone' => $finished ? 'success' : 'info',
+                'followUps' => InternshipDetail::followUps($internship),
+                'appraisals' => InternshipDetail::appraisals($internship),
+                'manageUrl' => $viewer?->can('view', $internship) ? route('internships.manage', $internship) : null,
             ];
         })->all();
     }

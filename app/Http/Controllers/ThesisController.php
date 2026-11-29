@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateThesisRequest;
 use App\Models\Thesis;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\ThesisDetail;
 use App\Support\Navigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,11 +25,9 @@ class ThesisController extends Controller
             'navGroups' => Navigation::forRole($user->role, 'trabajo-grado'),
             'thesis' => $thesis,
             'teachers' => User::where('role', Role::Profesor->value)->orderBy('name')->pluck('name', 'id'),
-            'status' => $thesis ? match ($thesis->estado) {
-                'en_desarrollo' => ['En desarrollo', 'warning'],
-                'finalizado' => ['Finalizado', 'success'],
-                default => [ucfirst(str_replace('_', ' ', $thesis->estado)), 'info'],
-            } : null,
+            'status' => $thesis ? Thesis::statusBadge($thesis->estado) : null,
+            'history' => $thesis ? ThesisDetail::history($thesis) : [],
+            'modality' => $thesis ? Thesis::modalityLabel($thesis->modalidad) : null,
         ]);
     }
 
@@ -50,6 +49,6 @@ class ThesisController extends Controller
     {
         $student = $request->user()->student;
 
-        return $student ? Thesis::where('student_id', $student->id)->with(['director', 'codirector', 'term'])->latest('id')->first() : null;
+        return $student ? Thesis::where('student_id', $student->id)->with(['director', 'codirector', 'term'])->orderByRaw("estado = 'cancelado'")->latest('id')->first() : null;
     }
 }

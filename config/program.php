@@ -12,6 +12,8 @@ return [
     'page_size' => 8,
     'total_credits' => 160,
     'tutorship_edit_hours' => 24,
+    // Tamaño de las empresas del catálogo (RF-21). Los seguimientos de práctica usan la misma ventana de edición que las tutorías.
+    'company_sizes' => ['Microempresa', 'Pequeña', 'Mediana', 'Grande'],
     'attachment_max_kb' => 5120,
     'attachment_max_files' => 5,
     /*
