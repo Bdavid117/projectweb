@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Pruebas (PHP 8.1 + PostgreSQL)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # phpunit.xml fuerza estos valores de conexión.
+          POSTGRES_USER: trayectoria
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: trayectoria_estudiantil_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U trayectoria"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          extensions: pdo_pgsql, pgsql, mbstring, intl, gd, zip, bcmath, fileinfo
+          coverage: none
+
+      - name: Caché de Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: composer install
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: npm ci && npm run build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Preparar .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: php artisan test
+        run: php artisan test
+
+  audit:
+    name: Auditoría de dependencias
+    runs-on: ubuntu-latest
+    # Informa de vulnerabilidades conocidas (#31). Es un job aparte para que un aviso
+    # nuevo de un tercero se vea en rojo sin bloquear las pruebas.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: composer audit
+        run: composer audit --locked --no-interaction
+
+      - name: npm audit --omit=dev
+        run: npm audit --omit=dev
