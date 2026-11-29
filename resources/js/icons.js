@@ -47,6 +47,7 @@ import '@animated-color-icons/lucide-wc/Pencil.js';
 import '@animated-color-icons/lucide-wc/Plane.js';
 import '@animated-color-icons/lucide-wc/Plus.js';
 import '@animated-color-icons/lucide-wc/Printer.js';
+import '@animated-color-icons/lucide-wc/RefreshCw.js';
 import '@animated-color-icons/lucide-wc/RotateCcw.js';
 import '@animated-color-icons/lucide-wc/Scan.js';
 import '@animated-color-icons/lucide-wc/ScrollText.js';

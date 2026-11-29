@@ -84,6 +84,7 @@ class Navigation
             ['key' => 'usuarios', 'icon' => 'users', 'label' => 'Usuarios y roles', 'href' => '/admin/usuarios'],
             ['key' => 'cargas', 'icon' => 'file-spreadsheet', 'label' => 'Cargas desde Excel', 'href' => '/admin/cargas'],
             ['key' => 'catalogos', 'icon' => 'book-marked', 'label' => 'Catálogos', 'href' => '/admin/catalogos'],
+            ['key' => 'sincronizaciones', 'icon' => 'refresh-cw', 'label' => 'Sincronización', 'href' => '/admin/sincronizaciones'],
             ['key' => 'bitacora', 'icon' => 'scroll-text', 'label' => 'Bitácora', 'href' => '/admin/bitacora'],
         ];
     }
