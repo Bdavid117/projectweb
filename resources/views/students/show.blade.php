@@ -157,6 +157,14 @@
             {{-- Trabajo de grado --}}
             <div role="tabpanel" id="panel-trabajo-grado" aria-labelledby="tab-trabajo-grado" tabindex="0" x-show="active === 'trabajo-grado'" x-cloak>
                 <x-section title="Trabajo de grado">
+                    @if($canRegisterThesis)
+                        <x-slot:aside>
+                            <x-button variant="secondary" :href="route('theses.create', $student['id'])" class="print:hidden">
+                                <x-ui-icon name="plus" class="h-4 w-4" />
+                                Registrar trabajo de grado
+                            </x-button>
+                        </x-slot:aside>
+                    @endif
                     @forelse($theses as $process)
                         @if($loop->first)<ul class="flex flex-col border-t border-[var(--trz-linea)]">@endif
                         <li class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--trz-linea)] py-4">

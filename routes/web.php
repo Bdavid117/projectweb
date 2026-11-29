@@ -19,6 +19,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\ThesisController;
+use App\Http\Controllers\ThesisManagementController;
 use App\Http\Controllers\TutorRequestController;
 use App\Http\Controllers\TutorshipController;
 use Illuminate\Support\Facades\Route;
@@ -124,6 +125,9 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:coordinacion')->group(function () {
         Route::get('/estudiantes/{student}/practica/crear', [InternshipManagementController::class, 'create'])->name('internships.create');
         Route::post('/estudiantes/{student}/practica', [InternshipManagementController::class, 'store'])->name('internships.store');
+        // RF-18: alta del trabajo de grado al aprobarse la propuesta.
+        Route::get('/estudiantes/{student}/trabajo-de-grado/crear', [ThesisManagementController::class, 'create'])->name('theses.create');
+        Route::post('/estudiantes/{student}/trabajo-de-grado', [ThesisManagementController::class, 'store'])->name('theses.store');
     });
 
     // El asesor ve solo la práctica que asesora (no la ficha, que exige el vínculo de tutoría aceptado); Coordinación ve todas.

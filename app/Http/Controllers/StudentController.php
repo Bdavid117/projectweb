@@ -7,6 +7,7 @@ use App\Models\AcademicTerm;
 use App\Models\Internship;
 use App\Models\Intervention;
 use App\Models\Student;
+use App\Models\Thesis;
 use App\Models\Tutorship;
 use App\Models\User;
 use App\Support\Labels;
@@ -75,6 +76,7 @@ class StudentController extends Controller
             'canRegisterTutorship' => $user->can('create', [Tutorship::class, $student]),
             'canRegisterIntervention' => $user->can('create', [Intervention::class, $student]),
             'canRegisterInternship' => $user->can('create', Internship::class),
+            'canRegisterThesis' => $user->can('create', Thesis::class) && ! $student->theses()->where('estado', '!=', 'cancelado')->exists(),
             ...StudentProfile::build($student, $user),
         ]);
     }
