@@ -16,6 +16,7 @@ class AuditActions
         'alerta' => 'Alertas',
         'intervencion' => 'Intervenciones',
         'sincronizacion' => 'Sincronización',
+        'carga' => 'Cargas desde Excel',
         'auth' => 'Acceso',
     ];
 
@@ -51,6 +52,7 @@ class AuditActions
         'alerta_atendida' => 'Atendió una alerta',
         'intervencion_registrada' => 'Registró una intervención',
         'intervencion_cerrada' => 'Cerró una intervención',
+        'carga.procesada' => 'Procesó una carga desde Excel',
         'auth.contrasena_restablecida' => 'Restableció su contraseña',
     ];
 
@@ -74,6 +76,7 @@ class AuditActions
         'App\Models\School' => 'Colegio',
         'App\Models\Company' => 'Empresa',
         'App\Models\SyncLog' => 'Sincronización',
+        'App\Models\ImportBatch' => 'Carga desde Excel',
     ];
 
     public static function label(string $accion): string

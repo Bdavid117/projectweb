@@ -4,7 +4,7 @@
             <x-slot:actions>
                 <x-export-menu :excel="route('students.export', $exportParams)" :pdf="route('students.export', $exportParams + ['formato' => 'pdf'])" />
                 @if($canFilterByTutor)
-                    <x-button variant="primary" icon="upload" disabled aria-disabled="true" title="Aún no disponible">Cargar Excel</x-button>
+                    <x-button variant="primary" icon="upload" :href="route('cargas.create', ['tipo' => 'estudiantes'])">Cargar Excel</x-button>
                 @endif
             </x-slot:actions>
         </x-page-header>

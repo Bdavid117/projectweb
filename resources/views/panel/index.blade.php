@@ -36,7 +36,7 @@
                         <x-button variant="subtle" :href="route('advisories.index')">Mis asesorías</x-button>
                         <x-button variant="primary" icon="user-plus" :href="route('tutor-requests.index')">Solicitar tutoría</x-button>
                     @else
-                        <x-button variant="primary" icon="upload" disabled aria-disabled="true" title="Aún no disponible">Cargar Excel</x-button>
+                        <x-button variant="primary" icon="upload" :href="route('cargas.create')">Cargar Excel</x-button>
                     @endif
                 </div>
             </div>

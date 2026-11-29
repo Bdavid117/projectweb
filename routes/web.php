@@ -10,6 +10,7 @@ use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ExperienceController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\HealthProfileController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InternshipController;
 use App\Http\Controllers\InternshipFollowUpController;
@@ -186,6 +187,10 @@ Route::middleware('auth')->group(function () {
         Route::put('/admin/usuarios/{usuario}', [AdminUserController::class, 'update'])->name('users.update');
 
         Route::get('/admin/cargas', [AdminController::class, 'imports'])->name('cargas.index');
+        Route::get('/admin/cargas/nueva', [ImportController::class, 'create'])->name('cargas.create');
+        Route::post('/admin/cargas/previsualizar', [ImportController::class, 'preview'])->middleware('throttle:20,1')->name('cargas.preview');
+        Route::post('/admin/cargas', [ImportController::class, 'store'])->name('cargas.store');
+        Route::get('/admin/cargas/plantilla/{tipo}', [ImportController::class, 'template'])->where('tipo', '[a-z]+')->name('cargas.template');
 
         Route::get('/admin/catalogos', [CatalogController::class, 'index'])->name('catalogos.index');
         // Catalogs::get() responde 404 a un catálogo que no existe; {registro} solo acepta números.

@@ -1,14 +1,13 @@
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="Cargas desde Excel · Trayectoria Estudiantil">
     <x-page>
-        <x-page-header title="Cargas desde Excel" subtitle="Historial de importaciones masivas de datos." />
-
-        <div class="flex items-center gap-3 rounded-[var(--radius-lg)] bg-[var(--trz-hilo-fondo)] px-4 py-3.5">
-            <x-ui-icon name="info" class="h-5 w-5 shrink-0 text-[var(--trz-hilo-texto)]" />
-            <p class="text-[15px] leading-snug text-[var(--trz-tinta)]">La importación de archivos aún no está habilitada. Aquí se listarán los lotes procesados con sus filas correctas y con error.</p>
-        </div>
+        <x-page-header title="Cargas desde Excel" subtitle="Historial de importaciones masivas de datos.">
+            <x-slot:actions>
+                <x-button variant="primary" icon="upload" :href="route('cargas.create')">Nueva carga</x-button>
+            </x-slot:actions>
+        </x-page-header>
 
         @if($batches->isEmpty())
-            <x-empty-state kind="cargas" title="Aún no se ha importado ningún archivo." text="Cuando la importación esté habilitada, aquí aparecerá cada lote con sus filas correctas y con error." />
+            <x-empty-state kind="cargas" title="Aún no se ha importado ningún archivo." text="Cada carga aparecerá aquí con sus filas correctas y con error." />
         @else
             <table class="hidden w-full text-[15px] md:table">
                 <caption class="sr-only">Cargas desde Excel</caption>
@@ -33,6 +32,12 @@
                             <td class="py-3.5 pl-4 text-right">
                                 @if($batch->filas_error > 0)
                                     <span class="inline-flex items-center justify-end gap-1.5 font-bold text-[var(--trz-alerta)]"><x-ui-icon name="triangle-alert" class="h-[15px] w-[15px]" />{{ $batch->filas_error }}</span>
+                                    @if($batch->log)
+                                        <details class="mt-1 text-left text-[13px]">
+                                            <summary class="cursor-pointer text-right text-[var(--trz-hilo-texto)]">Ver errores</summary>
+                                            <p class="mt-2 max-w-[420px] whitespace-pre-line text-[var(--trz-texto-2)]">{{ $batch->log }}</p>
+                                        </details>
+                                    @endif
                                 @else
                                     <span class="text-[var(--trz-texto-2)]">0</span>
                                 @endif
@@ -55,6 +60,12 @@
                                 <span class="text-[var(--trz-texto-2)]">0 errores</span>
                             @endif
                         </span>
+                        @if($batch->log)
+                            <details class="text-[13px]">
+                                <summary class="cursor-pointer text-[var(--trz-hilo-texto)]">Ver errores</summary>
+                                <p class="mt-2 whitespace-pre-line text-[var(--trz-texto-2)]">{{ $batch->log }}</p>
+                            </details>
+                        @endif
                     </li>
                 @endforeach
             </ul>
