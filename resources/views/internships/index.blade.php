@@ -15,7 +15,7 @@
                         </div>
                         <div class="flex shrink-0 items-center gap-4">
                             <x-status-badge :text="$item['status']" :tone="$item['tone']" />
-                            <x-link-arrow :href="route('internships.manage', $item['id'])">Abrir</x-link-arrow>
+                            <x-link-arrow :href="route('internships.manage', $item['id'])">Abrir<span class="sr-only"> la práctica de {{ $item['student'] }}</span></x-link-arrow>
                         </div>
                     </li>
                 @endforeach
