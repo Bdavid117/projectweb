@@ -33,6 +33,44 @@
             </div>
         </div>
 
+        @if($alerts !== [])
+            <section id="alertas" class="flex scroll-mt-24 flex-col gap-3" aria-labelledby="h-alertas">
+                <h2 id="h-alertas" class="text-[22px] font-semibold text-[var(--trz-tinta)]">Alertas tempranas</h2>
+                <ul class="flex flex-col border-t border-[var(--trz-linea)]">
+                    @foreach($alerts as $alert)
+                        <li class="flex flex-col gap-3 border-b border-[var(--trz-linea)] py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="flex min-w-0 items-start gap-3">
+                                <span class="mt-[5px] inline-block h-3.5 w-3.5 shrink-0 rounded-full border-[3px] {{ $alert['attended'] ? 'border-[var(--trz-linea)]' : 'border-[var(--trz-alerta)]' }}" aria-hidden="true"></span>
+                                <div class="flex min-w-0 flex-col gap-0.5">
+                                    <p class="text-[15px] font-semibold text-[var(--trz-tinta)]">{{ $alert['type'] }} <span class="font-normal text-[var(--trz-texto-2)]">· {{ $alert['date'] }}</span></p>
+                                    @if($alert['detail'])
+                                        <p class="text-sm text-[var(--trz-texto-2)]">{{ $alert['detail'] }}</p>
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="flex shrink-0 flex-wrap items-center gap-2 print:hidden">
+                                @if($alert['attended'])
+                                    <x-status-badge text="Atendida" tone="success" />
+                                @else
+                                    @if($canRegisterIntervention)
+                                        <x-button variant="subtle" icon="clipboard-list" :href="route('interventions.create', ['student' => $student['id'], 'origen' => 'alerta', 'origen_id' => $alert['id']])">Registrar intervención</x-button>
+                                    @endif
+                                    @if($alert['canAttend'])
+                                        <form method="POST" action="{{ route('alerts.attend', $alert['id']) }}">
+                                            @csrf
+                                            <x-button variant="secondary" type="submit" icon="check">Marcar atendida</x-button>
+                                        </form>
+                                    @else
+                                        <x-status-badge text="Abierta" tone="danger" />
+                                    @endif
+                                @endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+
         <div x-data="tabs(@js(array_keys($tabs)), @js($tabs))" class="flex flex-col gap-8">
             {{-- Índice de la ficha: chips que se deslizan en pantallas chicas. --}}
             <div class="-mx-[18px] overflow-x-auto px-[18px] sm:mx-0 sm:px-0 print:hidden">
