@@ -4,12 +4,16 @@ namespace App\Providers;
 
 use App\Models\CommitteeRequest;
 use App\Models\Experience;
+use App\Models\Internship;
+use App\Models\InternshipFollowUp;
 use App\Models\Intervention;
 use App\Models\Student;
 use App\Models\TutorRequest;
 use App\Models\Tutorship;
 use App\Policies\CommitteeRequestPolicy;
 use App\Policies\ExperiencePolicy;
+use App\Policies\InternshipFollowUpPolicy;
+use App\Policies\InternshipPolicy;
 use App\Policies\InterventionPolicy;
 use App\Policies\StudentPolicy;
 use App\Policies\TutorRequestPolicy;
@@ -26,6 +30,8 @@ class AuthServiceProvider extends ServiceProvider
     protected $policies = [
         CommitteeRequest::class => CommitteeRequestPolicy::class,
         Experience::class => ExperiencePolicy::class,
+        Internship::class => InternshipPolicy::class,
+        InternshipFollowUp::class => InternshipFollowUpPolicy::class,
         Intervention::class => InterventionPolicy::class,
         Student::class => StudentPolicy::class,
         TutorRequest::class => TutorRequestPolicy::class,

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\AcademicTerm;
+use App\Models\Internship;
 use App\Models\Intervention;
 use App\Models\Student;
 use App\Models\Tutorship;
@@ -73,6 +74,7 @@ class StudentController extends Controller
             'navGroups' => Navigation::forRole($user->role, 'estudiantes'),
             'canRegisterTutorship' => $user->can('create', [Tutorship::class, $student]),
             'canRegisterIntervention' => $user->can('create', [Intervention::class, $student]),
+            'canRegisterInternship' => $user->can('create', Internship::class),
             ...StudentProfile::build($student, $user),
         ]);
     }

@@ -8,6 +8,7 @@ use App\Http\Controllers\ExperienceController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InternshipController;
+use App\Http\Controllers\InternshipManagementController;
 use App\Http\Controllers\InterventionController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\MyTutorController;
@@ -116,6 +117,12 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:coordinacion')->group(function () {
         Route::post('/solicitudes/{solicitud}/revision', [RequestController::class, 'startReview'])->name('requests.review');
         Route::post('/solicitudes/{solicitud}/decision', [RequestController::class, 'decide'])->name('requests.decision');
+    });
+
+    // RF-21: Coordinación registra la práctica empresarial desde la ficha del estudiante.
+    Route::middleware('role:coordinacion')->group(function () {
+        Route::get('/estudiantes/{student}/practica/crear', [InternshipManagementController::class, 'create'])->name('internships.create');
+        Route::post('/estudiantes/{student}/practica', [InternshipManagementController::class, 'store'])->name('internships.store');
     });
 
     Route::get('/indicadores', [IndicatorController::class, 'index'])

@@ -176,6 +176,14 @@
             {{-- Práctica --}}
             <div role="tabpanel" id="panel-practica" aria-labelledby="tab-practica" tabindex="0" x-show="active === 'practica'" x-cloak>
                 <x-section title="Práctica empresarial">
+                    @if($canRegisterInternship)
+                        <x-slot:aside>
+                            <x-button variant="secondary" :href="route('internships.create', $student['id'])" class="print:hidden">
+                                <x-ui-icon name="plus" class="h-4 w-4" />
+                                Registrar práctica
+                            </x-button>
+                        </x-slot:aside>
+                    @endif
                     @forelse($internships as $process)
                         @if($loop->first)<ul class="flex flex-col border-t border-[var(--trz-linea)]">@endif
                         <li class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--trz-linea)] py-4">
