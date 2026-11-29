@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\AcademicHistoryController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AdvisoryController;
 use App\Http\Controllers\AlertController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ExperienceController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InternshipController;
@@ -122,8 +124,21 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:coordinacion')->group(function () {
         Route::redirect('/admin', '/admin/usuarios');
         Route::get('/admin/usuarios', [AdminController::class, 'users'])->name('users.index');
+        Route::get('/admin/usuarios/crear', [AdminUserController::class, 'create'])->name('users.create');
+        Route::post('/admin/usuarios', [AdminUserController::class, 'store'])->name('users.store');
+        Route::get('/admin/usuarios/{usuario}/editar', [AdminUserController::class, 'edit'])->name('users.edit');
+        Route::put('/admin/usuarios/{usuario}', [AdminUserController::class, 'update'])->name('users.update');
+
         Route::get('/admin/cargas', [AdminController::class, 'imports'])->name('cargas.index');
-        Route::get('/admin/catalogos', [AdminController::class, 'catalogs'])->name('catalogos.index');
+
+        Route::get('/admin/catalogos', [CatalogController::class, 'index'])->name('catalogos.index');
+        // Catalogs::get() responde 404 a un catálogo que no existe; {registro} solo acepta números.
+        Route::get('/admin/catalogos/{catalogo}/crear', [CatalogController::class, 'create'])->name('catalogos.create');
+        Route::post('/admin/catalogos/{catalogo}', [CatalogController::class, 'store'])->name('catalogos.store');
+        Route::get('/admin/catalogos/{catalogo}/{registro}/editar', [CatalogController::class, 'edit'])->whereNumber('registro')->name('catalogos.edit');
+        Route::put('/admin/catalogos/{catalogo}/{registro}', [CatalogController::class, 'update'])->whereNumber('registro')->name('catalogos.update');
+        Route::delete('/admin/catalogos/{catalogo}/{registro}', [CatalogController::class, 'destroy'])->whereNumber('registro')->name('catalogos.destroy');
+
         Route::get('/admin/bitacora', [AdminController::class, 'audit'])->name('bitacora.index');
     });
 });
