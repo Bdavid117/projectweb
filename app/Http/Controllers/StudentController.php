@@ -8,10 +8,10 @@ use App\Models\Intervention;
 use App\Models\Student;
 use App\Models\Tutorship;
 use App\Models\User;
-use App\Support\Input;
 use App\Support\Labels;
 use App\Support\Navigation;
 use App\Support\StudentProfile;
+use App\Support\StudentRoster;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -21,34 +21,9 @@ class StudentController extends Controller
     {
         $user = $request->user();
         $term = AcademicTerm::current();
-        $filters = [
-            'q' => Input::text($request, 'q'),
-            'cohorte' => Input::text($request, 'cohorte'),
-            'estado' => Input::text($request, 'estado'),
-            'tutor' => Input::id($request, 'tutor'),
-        ];
+        $filters = StudentRoster::filters($request);
 
-        $students = Student::query()
-            ->visibleTo($user)
-            ->select('students.*')
-            ->join('users', 'users.id', '=', 'students.user_id')
-            ->with(['user', 'academicRecords' => fn ($q) => $q->where('term_id', $term?->id)])
-            ->when($filters['q'] !== '', function ($query) use ($filters) {
-                $like = '%'.addcslashes($filters['q'], '\\%_').'%';
-                $query->where(fn ($w) => $w
-                    ->where('users.name', 'ilike', $like)
-                    ->orWhere('students.codigo', 'ilike', $like)
-                    ->orWhere('students.documento', 'ilike', $like));
-            })
-            ->when($filters['cohorte'] !== '', fn ($q) => $q->where('students.cohorte', $filters['cohorte']))
-            ->when($filters['estado'] !== '', fn ($q) => $q->where('students.estado', $filters['estado']))
-            ->when($filters['tutor'] > 0 && $term, fn ($q) => $q->whereExists(fn ($e) => $e
-                ->selectRaw('1')
-                ->from('tutor_assignments')
-                ->whereColumn('tutor_assignments.student_id', 'students.id')
-                ->where('tutor_assignments.term_id', $term->id)
-                ->where('tutor_assignments.tutor_id', $filters['tutor'])))
-            ->orderBy('users.name')
+        $students = StudentRoster::query($user, $filters, $term)
             ->paginate(config('program.page_size'))
             ->withQueryString();
 
