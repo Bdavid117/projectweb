@@ -80,8 +80,10 @@ class NotificationTest extends TestCase
 
         $this->get('/perfil')
             ->assertSee('aria-label="Abrir el menú de navegación"', false)
-            ->assertSee('aria-label="Notificaciones"', false)
-            ->assertSee('aria-label="Menú de usuario"', false)
+            ->assertSee('<span class="sr-only">Notificaciones</span>', false)
+            ->assertSee('<span class="sr-only">Menú de usuario de</span>', false)
+            ->assertDontSee('aria-label="Notificaciones"', false)
+            ->assertDontSee('aria-label="Menú de usuario"', false)
             ->assertSee('Mi perfil')
             ->assertSee('href="/favicon.svg"', false);
     }

@@ -68,9 +68,13 @@
         </div>
 
         <div class="relative" x-data="notifications('{{ route('notifications.index') }}', {{ $notificationCount }})" @keydown.escape.window="open = false" @click.outside="open = false">
-            <button type="button" class="relative flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] text-[var(--trz-texto-2)] hover:bg-[var(--trz-hilo-fondo)]" aria-label="Notificaciones" aria-haspopup="true" :aria-expanded="open" @click="toggle()">
+            {{-- El nombre accesible sale del contenido («Notificaciones 2 sin leer»), no de aria-label: así incluye el número
+                 que se ve (WCAG 2.5.3, etiqueta en el nombre) y se actualiza con el contador. --}}
+            <button type="button" data-menu="notificaciones" class="relative flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] text-[var(--trz-texto-2)] hover:bg-[var(--trz-hilo-fondo)]" aria-haspopup="true" :aria-expanded="open" @click="toggle()">
+                <span class="sr-only">Notificaciones</span>
                 <x-ui-icon name="bell" class="h-5 w-5" />
                 <span x-show="count > 0" x-text="count" @if($notificationCount === 0) style="display: none" @endif class="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--trz-alerta)] px-1 text-[11px] font-bold text-[var(--trz-papel)]">{{ $notificationCount }}</span>
+                <span x-show="count > 0" @if($notificationCount === 0) style="display: none" @endif class="sr-only"> sin leer</span>
             </button>
             <div x-show="open" x-cloak x-transition.origin.top.right.duration.150ms class="absolute right-[-64px] top-full z-50 mt-1 w-[min(420px,calc(100vw-24px))] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--trz-linea)] bg-[var(--trz-superficie)] shadow-[var(--shadow-menu)] sm:right-0">
                 <div class="flex items-center justify-between border-b border-[var(--trz-linea)] px-[18px] py-3.5">
@@ -81,12 +85,16 @@
         </div>
 
         <div class="relative" x-data="{ open: false }" @keydown.escape.window="open = false" @click.outside="open = false">
-            <button type="button" class="flex items-center gap-2 rounded-[var(--radius-md)] py-1 pl-1 pr-1 hover:bg-[var(--trz-hilo-fondo)] xl:pr-2" aria-label="Menú de usuario" aria-haspopup="true" :aria-expanded="open" @click="open = !open">
-                <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--trz-hilo-fondo)] text-[13px] font-bold text-[var(--trz-hilo-texto)]">{{ $user['initials'] }}</span>
+            {{-- Nombre accesible desde el contenido («Menú de usuario de Ana Restrepo Coordinación»): incluye lo que se ve, para
+                 que quien navega por voz pueda decir el nombre (WCAG 2.5.3). Las iniciales son decorativas. --}}
+            <button type="button" data-menu="usuario" class="flex items-center gap-2 rounded-[var(--radius-md)] py-1 pl-1 pr-1 hover:bg-[var(--trz-hilo-fondo)] xl:pr-2" aria-haspopup="true" :aria-expanded="open" @click="open = !open">
+                <span class="sr-only">Menú de usuario de</span>
+                <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--trz-hilo-fondo)] text-[13px] font-bold text-[var(--trz-hilo-texto)]" aria-hidden="true">{{ $user['initials'] }}</span>
                 <span class="hidden flex-col text-left leading-tight xl:flex">
                     <span class="text-[13px] font-bold text-[var(--trz-tinta)]">{{ $user['name'] }}</span>
                     <span class="text-[13px] text-[var(--trz-texto-2)]">{{ $user['role'] }}</span>
                 </span>
+                <span class="sr-only xl:hidden">{{ $user['name'] }}</span>
             </button>
             <div x-show="open" x-cloak x-transition.origin.top.right.duration.150ms class="absolute right-0 top-full z-50 mt-1 w-[min(300px,calc(100vw-36px))] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--trz-linea)] bg-[var(--trz-superficie)] shadow-[var(--shadow-menu)]">
                 <div class="flex flex-col gap-0.5 border-b border-[var(--trz-linea)] px-[18px] py-3.5 [overflow-wrap:anywhere]">

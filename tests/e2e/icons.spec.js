@@ -2,7 +2,7 @@
 // AnimatedIconsTest solo verifica que estén registrados; aquí se comprueba en el navegador que se pintan y se animan.
 import { expect, test } from '@playwright/test';
 
-const BELL = 'button[aria-label="Notificaciones"]';
+const BELL = 'button[data-menu="notificaciones"]';
 
 /** Íconos visibles que no se pintan: sin <svg>, con trazos que no son SVG, con <title> o sin tamaño. */
 function unpaintedIcons(page) {
