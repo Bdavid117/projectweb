@@ -18,6 +18,7 @@
                     <x-form-field label="Ciudad" name="ciudad" autocomplete="address-level2" :value="$contact?->ciudad" placeholder="Ej. Manizales" />
                 </div>
                 <x-form-field label="Dirección" name="direccion" autocomplete="street-address" :value="$contact?->direccion" />
+                <x-form-field label="Contraseña actual" name="current_password" type="password" autocomplete="current-password" help="Solo es necesaria si cambia el correo electrónico, porque es su usuario de acceso." />
 
                 <dl class="grid grid-cols-1 gap-5 border-y border-[var(--trz-linea)] py-4 sm:grid-cols-2">
                     <div class="flex flex-col gap-1">
