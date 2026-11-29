@@ -6,6 +6,7 @@ use App\Models\AcademicTerm;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\ExportStyles;
 use App\Support\StudentDossier;
 use App\Support\StudentRoster;
 use Dompdf\Dompdf;
@@ -50,7 +51,7 @@ class ExportController extends Controller
         $filename = 'ficha-'.$student->codigo.'-'.now()->format('Ymd-His');
 
         return $this->isPdf($request)
-            ? $this->pdf(view('exports.student', $data + ['exportedBy' => $request->user()->name, 'exportedAt' => now()->format('d/m/Y H:i')])->render(), $filename.'.pdf')
+            ? $this->pdf(view('exports.student', $data + ['exportedBy' => $request->user()->name, 'exportedAt' => now()->format('d/m/Y H:i'), 'styles' => ExportStyles::ficha()])->render(), $filename.'.pdf')
             : $this->fichaExcel($data, $filename.'.xlsx');
     }
 
@@ -137,6 +138,7 @@ class ExportController extends Controller
             'filters' => $filters,
             'exportedBy' => $exportedBy,
             'exportedAt' => now()->format('d/m/Y H:i'),
+            'styles' => ExportStyles::listado(),
         ])->render();
 
         return $this->pdf($html, 'estudiantes-'.now()->format('Ymd-His').'.pdf', 'landscape');

@@ -2,23 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <style>
-        * { font-family: "DejaVu Sans", sans-serif; }
-        @page { margin: 30px 34px; }
-        body { color: #1b2430; font-size: 10.5px; margin: 0; }
-        h1 { font-size: 18px; margin: 0 0 2px; }
-        .meta { color: #5b6472; font-size: 9px; margin-bottom: 12px; }
-        h2 { font-size: 12px; margin: 16px 0 5px; padding-bottom: 3px; border-bottom: 1.5px solid #9aa6b2; }
-        table { width: 100%; border-collapse: collapse; }
-        th { text-align: left; font-size: 8.5px; text-transform: uppercase; letter-spacing: .4px; color: #5b6472; padding: 4px 6px; border-bottom: 1px solid #c9d2dc; }
-        td { padding: 4px 6px; border-bottom: 1px solid #e8ebef; vertical-align: top; }
-        tr { page-break-inside: avoid; }
-        .id td { border: none; padding: 2px 6px; }
-        .id .k { color: #5b6472; width: 150px; }
-        .id .v { font-weight: bold; }
-        .empty { color: #5b6472; font-style: italic; padding: 2px 6px; }
-        .foot { margin-top: 18px; color: #5b6472; font-size: 8.5px; }
-    </style>
+    <style>{!! $styles !!}</style>
 </head>
 <body>
     <h1>{{ $name }}</h1>
