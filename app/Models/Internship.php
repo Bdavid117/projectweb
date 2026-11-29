@@ -8,9 +8,23 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Internship extends Model
 {
-    protected $fillable = ['student_id', 'company_id', 'jefe_nombre', 'jefe_cargo', 'asesor_id', 'fecha_inicio', 'fecha_fin', 'actividades', 'apreciacion_jefe', 'apreciacion_asesor'];
+    /** RF-24: las dos apreciaciones finales; cada una se guarda con su fecha en `<campo>_fecha`. */
+    public const APRECIACIONES = [
+        'jefe' => 'Apreciación del jefe',
+        'asesor' => 'Apreciación del asesor',
+    ];
 
-    protected $casts = ['fecha_inicio' => 'date', 'fecha_fin' => 'date'];
+    protected $fillable = [
+        'student_id', 'company_id', 'term_id', 'jefe_nombre', 'jefe_cargo', 'asesor_id', 'fecha_inicio', 'fecha_fin', 'actividades',
+        'apreciacion_jefe', 'apreciacion_jefe_fecha', 'apreciacion_asesor', 'apreciacion_asesor_fecha',
+    ];
+
+    protected $casts = [
+        'fecha_inicio' => 'date',
+        'fecha_fin' => 'date',
+        'apreciacion_jefe_fecha' => 'date',
+        'apreciacion_asesor_fecha' => 'date',
+    ];
 
     public function student(): BelongsTo
     {
@@ -22,6 +36,11 @@ class Internship extends Model
         return $this->belongsTo(Company::class);
     }
 
+    public function term(): BelongsTo
+    {
+        return $this->belongsTo(AcademicTerm::class, 'term_id');
+    }
+
     public function asesor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'asesor_id');
@@ -30,5 +49,10 @@ class Internship extends Model
     public function followUps(): HasMany
     {
         return $this->hasMany(InternshipFollowUp::class);
+    }
+
+    public function isFinished(): bool
+    {
+        return (bool) $this->fecha_fin?->isPast();
     }
 }

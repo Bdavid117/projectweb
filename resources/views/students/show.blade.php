@@ -13,6 +13,7 @@
                 </div>
                 <div class="flex shrink-0 flex-wrap items-center gap-3 print:hidden">
                     <x-button variant="secondary" icon="printer" x-data @click="window.print()">Imprimir ficha</x-button>
+                    <x-export-menu label="Exportar ficha" :excel="route('students.ficha-export', $student['id'])" :pdf="route('students.ficha-export', ['student' => $student['id'], 'formato' => 'pdf'])" />
                     @if($canRegisterTutorship)
                         <x-button variant="primary" icon="message-square" :href="route('tutorships.create', $student['id'])">Registrar tutoría</x-button>
                     @endif
@@ -221,14 +222,33 @@
             {{-- Trabajo de grado --}}
             <div role="tabpanel" id="panel-trabajo-grado" aria-labelledby="tab-trabajo-grado" tabindex="0" x-show="active === 'trabajo-grado'" x-cloak>
                 <x-section title="Trabajo de grado">
+                    @if($canRegisterThesis)
+                        <x-slot:aside>
+                            <x-button variant="secondary" :href="route('theses.create', $student['id'])" class="print:hidden">
+                                <x-ui-icon name="plus" class="h-4 w-4" />
+                                Registrar trabajo de grado
+                            </x-button>
+                        </x-slot:aside>
+                    @endif
                     @forelse($theses as $process)
                         @if($loop->first)<ul class="flex flex-col border-t border-[var(--trz-linea)]">@endif
-                        <li class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--trz-linea)] py-4">
-                            <div class="flex flex-col gap-0.5">
-                                <p class="text-base font-semibold text-[var(--trz-tinta)]">{{ $process['title'] }}</p>
-                                <p class="text-sm text-[var(--trz-texto-2)]">{{ $process['meta'] }}</p>
+                        <li class="flex flex-col gap-5 border-b border-[var(--trz-linea)] py-5">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex flex-col gap-0.5">
+                                    <p class="text-base font-semibold text-[var(--trz-tinta)]">{{ $process['title'] }}</p>
+                                    <p class="text-sm text-[var(--trz-texto-2)]">{{ $process['meta'] }}</p>
+                                </div>
+                                <div class="flex shrink-0 items-center gap-4">
+                                    <x-status-badge :text="$process['status']" :tone="$process['tone']" />
+                                    @if($process['manageUrl'])
+                                        <x-link-arrow :href="$process['manageUrl']" class="print:hidden">Abrir trabajo</x-link-arrow>
+                                    @endif
+                                </div>
                             </div>
-                            <x-status-badge :text="$process['status']" :tone="$process['tone']" />
+                            <div class="flex max-w-[640px] flex-col gap-3">
+                                <h3 class="text-base font-semibold text-[var(--trz-tinta)]">Traza de estados</h3>
+                                @include('theses.partials.history', ['history' => $process['history']])
+                            </div>
                         </li>
                         @if($loop->last)</ul>@endif
                     @empty
@@ -240,14 +260,39 @@
             {{-- Práctica --}}
             <div role="tabpanel" id="panel-practica" aria-labelledby="tab-practica" tabindex="0" x-show="active === 'practica'" x-cloak>
                 <x-section title="Práctica empresarial">
+                    @if($canRegisterInternship)
+                        <x-slot:aside>
+                            <x-button variant="secondary" :href="route('internships.create', $student['id'])" class="print:hidden">
+                                <x-ui-icon name="plus" class="h-4 w-4" />
+                                Registrar práctica
+                            </x-button>
+                        </x-slot:aside>
+                    @endif
                     @forelse($internships as $process)
                         @if($loop->first)<ul class="flex flex-col border-t border-[var(--trz-linea)]">@endif
-                        <li class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--trz-linea)] py-4">
-                            <div class="flex flex-col gap-0.5">
-                                <p class="text-base font-semibold text-[var(--trz-tinta)]">{{ $process['title'] }}</p>
-                                <p class="text-sm text-[var(--trz-texto-2)]">{{ $process['meta'] }}</p>
+                        <li class="flex flex-col gap-6 border-b border-[var(--trz-linea)] py-5">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex flex-col gap-0.5">
+                                    <p class="text-base font-semibold text-[var(--trz-tinta)]">{{ $process['title'] }}</p>
+                                    <p class="text-sm text-[var(--trz-texto-2)]">{{ $process['meta'] }}</p>
+                                </div>
+                                <div class="flex shrink-0 items-center gap-4">
+                                    <x-status-badge :text="$process['status']" :tone="$process['tone']" />
+                                    @if($process['manageUrl'])
+                                        <x-link-arrow :href="$process['manageUrl']" class="print:hidden">Abrir práctica</x-link-arrow>
+                                    @endif
+                                </div>
                             </div>
-                            <x-status-badge :text="$process['status']" :tone="$process['tone']" />
+                            <div class="grid grid-cols-1 items-start gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+                                <div class="flex flex-col gap-3">
+                                    <h3 class="text-base font-semibold text-[var(--trz-tinta)]">Seguimientos del asesor</h3>
+                                    @include('internships.partials.follow-ups', ['followUps' => $process['followUps']])
+                                </div>
+                                <div class="flex flex-col gap-3">
+                                    <h3 class="text-base font-semibold text-[var(--trz-tinta)]">Apreciaciones finales</h3>
+                                    @include('internships.partials.appraisals', ['appraisals' => $process['appraisals']])
+                                </div>
+                            </div>
                         </li>
                         @if($loop->last)</ul>@endif
                     @empty
@@ -302,9 +347,14 @@
                                 <p class="text-base font-semibold text-[var(--trz-tinta)]">{{ $tutorial['reason'] }}</p>
                                 <p class="text-sm text-[var(--trz-texto-2)]">{{ $tutorial['date'] }}@if($tutorial['note']) · {{ $tutorial['note'] }}@endif</p>
                             </div>
-                            @if($tutorial['editUrl'])
-                                <x-link-arrow :href="$tutorial['editUrl']" icon="pencil" class="shrink-0 print:hidden">Editar</x-link-arrow>
-                            @endif
+                            <div class="flex shrink-0 items-center gap-4 print:hidden">
+                                @if($tutorial['interventionUrl'])
+                                    <x-link-arrow :href="$tutorial['interventionUrl']" icon="clipboard-list">Intervención</x-link-arrow>
+                                @endif
+                                @if($tutorial['editUrl'])
+                                    <x-link-arrow :href="$tutorial['editUrl']" icon="pencil">Editar</x-link-arrow>
+                                @endif
+                            </div>
                         </li>
                         @if($loop->last)</ul>@endif
                     @empty

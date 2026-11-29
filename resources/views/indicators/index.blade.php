@@ -5,11 +5,7 @@
 
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="Indicadores del programa · Trayectoria Estudiantil">
     <x-page>
-        <x-page-header title="Indicadores del programa" :subtitle="'Periodo '.$termLabel.', calculados sobre los datos históricos por periodo, con datos al '.$cutoff.'.'">
-            <x-slot:actions>
-                <x-button variant="subtle" icon="download" disabled aria-disabled="true" title="Aún no disponible">Exportar</x-button>
-            </x-slot:actions>
-        </x-page-header>
+        <x-page-header title="Indicadores del programa" :subtitle="'Periodo '.$termLabel.', calculados sobre los datos históricos por periodo, con datos al '.$cutoff.'.'" />
 
         <x-frase>
             De {{ $n($h['active'], 'estudiante activo', 'estudiantes activos') }}, {{ $h['internships'] }} {{ $h['internships'] === 1 ? 'está' : 'están' }} en práctica y {{ $h['theses'] }} {{ $h['theses'] === 1 ? 'desarrolla' : 'desarrollan' }} su trabajo de grado.

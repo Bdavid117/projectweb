@@ -7,6 +7,7 @@ use App\Http\Requests\DecideRequestRequest;
 use App\Http\Requests\StoreSolicitudRequest;
 use App\Models\AcademicTerm;
 use App\Models\CommitteeRequest;
+use App\Models\Intervention;
 use App\Models\RequestAttachment;
 use App\Models\RequestType;
 use App\Models\Student;
@@ -170,6 +171,10 @@ class RequestController extends Controller
             ])->all(),
             'trail' => $trail,
             'studentCard' => $isStaff ? StudentProfile::header($solicitud->student) : null,
+            // Enlace para registrar una intervención con esta solicitud como origen (RF-36), solo para quien puede hacerlo.
+            'interventionUrl' => $user->can('create', [Intervention::class, $solicitud->student])
+                ? route('interventions.create', ['student' => $solicitud->student_id, 'origen' => 'solicitud', 'origen_id' => $solicitud->id])
+                : null,
             'repeatedWarning' => $repeated > 0
                 ? 'Es la '.($repeated + 1).'.ª solicitud de este tipo del estudiante en el periodo '.$solicitud->term->codigo.''
                 : null,

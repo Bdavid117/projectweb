@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdateInternshipRequest;
 use App\Models\Internship;
 use App\Support\Audit;
+use App\Support\InternshipDetail;
 use App\Support\Navigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,9 @@ class InternshipController extends Controller
             'user' => $user->viewData(),
             'navGroups' => Navigation::forRole($user->role, 'practica'),
             'internship' => $internship,
-            'finished' => (bool) $internship?->fecha_fin?->isPast(),
+            'finished' => (bool) $internship?->isFinished(),
+            'followUps' => $internship ? InternshipDetail::followUps($internship) : [],
+            'appraisals' => $internship ? InternshipDetail::appraisals($internship) : [],
         ]);
     }
 
@@ -43,6 +46,6 @@ class InternshipController extends Controller
     {
         $student = $request->user()->student;
 
-        return $student ? Internship::where('student_id', $student->id)->with(['company', 'asesor'])->latest('id')->first() : null;
+        return $student ? Internship::where('student_id', $student->id)->with(['company', 'asesor', 'term'])->latest('id')->first() : null;
     }
 }

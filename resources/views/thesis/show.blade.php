@@ -14,7 +14,7 @@
                 <div class="flex flex-col gap-10">
                     <x-section title="Detalles del trabajo de grado">
                         <dl class="flex flex-col border-t border-[var(--trz-linea)]">
-                            @foreach([['Título', $thesis->titulo ?? 'Sin título'], ['Director', $thesis->director?->name ?? 'No asignado'], ['Modalidad', ucfirst(\App\Support\Labels::thesisModality($thesis->modalidad))]] as [$label, $value])
+                            @foreach([['Título', $thesis->titulo ?? 'Sin título'], ['Director', $thesis->director?->name ?? 'No asignado'], ['Modalidad', $modality]] as [$label, $value])
                                 <div class="flex flex-col gap-1 border-b border-[var(--trz-linea)] py-3.5 sm:flex-row sm:items-start sm:gap-6">
                                     <dt class="text-sm text-[var(--trz-texto-2)] sm:w-[170px] sm:shrink-0 sm:pt-0.5">{{ $label }}</dt>
                                     <dd class="text-base font-semibold text-[var(--trz-tinta)]">{{ $value }}</dd>
@@ -25,6 +25,10 @@
                                 <dd><x-status-badge :text="$status[0]" :tone="$status[1]" /></dd>
                             </div>
                         </dl>
+                    </x-section>
+
+                    <x-section title="Traza de estados" note="Cada cambio de estado de su trabajo, con la fecha y quién lo hizo.">
+                        @include('theses.partials.history', ['history' => $history])
                     </x-section>
 
                     <x-section title="Información adicional">
