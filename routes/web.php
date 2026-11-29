@@ -8,6 +8,7 @@ use App\Http\Controllers\ExperienceController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InternshipController;
+use App\Http\Controllers\InternshipFollowUpController;
 use App\Http\Controllers\InternshipManagementController;
 use App\Http\Controllers\InterventionController;
 use App\Http\Controllers\LoginController;
@@ -128,6 +129,14 @@ Route::middleware('auth')->group(function () {
     // El asesor ve solo la práctica que asesora (no la ficha, que exige el vínculo de tutoría aceptado); Coordinación ve todas.
     Route::get('/mis-practicas', [InternshipManagementController::class, 'index'])->middleware('role:profesor')->name('internships.index');
     Route::get('/practicas/{practica}', [InternshipManagementController::class, 'show'])->middleware('role:profesor,coordinacion')->name('internships.manage');
+
+    // RF-23: seguimientos periódicos del asesor; su autor los corrige o borra dentro de la ventana de edición.
+    Route::middleware('role:profesor')->group(function () {
+        Route::post('/practicas/{practica}/seguimientos', [InternshipFollowUpController::class, 'store'])->name('internship-follow-ups.store');
+        Route::get('/seguimientos/{seguimiento}/editar', [InternshipFollowUpController::class, 'edit'])->name('internship-follow-ups.edit');
+        Route::put('/seguimientos/{seguimiento}', [InternshipFollowUpController::class, 'update'])->name('internship-follow-ups.update');
+        Route::delete('/seguimientos/{seguimiento}', [InternshipFollowUpController::class, 'destroy'])->name('internship-follow-ups.destroy');
+    });
 
     Route::get('/indicadores', [IndicatorController::class, 'index'])
         ->middleware('role:coordinacion')

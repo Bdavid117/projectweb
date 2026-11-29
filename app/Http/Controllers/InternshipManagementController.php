@@ -105,6 +105,8 @@ class InternshipManagementController extends Controller
             'backLabel' => $canSeeProfile ? ($student->user?->name ?? $student->codigo) : 'Mis prácticas',
             'internship' => InternshipDetail::summary($practica),
             'followUps' => InternshipDetail::followUps($practica, $user),
+            'canFollowUp' => $user->can('followUp', $practica),
+            'hours' => config('program.tutorship_edit_hours'),
             'appraisals' => InternshipDetail::appraisals($practica),
         ]);
     }

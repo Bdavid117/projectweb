@@ -29,7 +29,7 @@ class InternshipDetail
         ];
     }
 
-    /** RF-23: todos los seguimientos, del más reciente al más antiguo. */
+    /** RF-23: todos los seguimientos, del más reciente al más antiguo; `editUrl` solo si $viewer aún puede corregirlo. */
     public static function followUps(Internship $internship, ?User $viewer = null): array
     {
         return $internship->followUps()->with('autor')->latest('fecha')->latest('id')->get()
@@ -38,6 +38,7 @@ class InternshipDetail
                 'date' => Labels::date($followUp->fecha),
                 'observation' => $followUp->observacion,
                 'author' => $followUp->autor?->name ?? '—',
+                'editUrl' => $viewer?->can('update', $followUp) ? route('internship-follow-ups.edit', $followUp) : null,
             ])->all();
     }
 

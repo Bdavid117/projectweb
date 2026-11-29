@@ -20,6 +20,15 @@
                 </x-section>
 
                 <x-section title="Seguimientos" note="Registrados por el asesor durante la práctica; se conservan todos.">
+                    @if($canFollowUp)
+                        <form method="POST" action="{{ route('internship-follow-ups.store', $internship['id']) }}" class="flex flex-col gap-5 rounded-[var(--radius-xl)] border border-[var(--trz-linea)] bg-[var(--trz-superficie)] p-6">
+                            @csrf
+                            <h3 class="text-lg font-semibold text-[var(--trz-tinta)]">Registrar seguimiento</h3>
+                            <x-form-field label="Fecha *" name="fecha" type="date" icon="calendar" :value="now()->format('Y-m-d')" help="No puede ser posterior a hoy" />
+                            <x-form-field label="Observación *" name="observacion" type="textarea" :rows="4" placeholder="Avance, dificultades, acuerdos con el jefe…" :help="'Mínimo 10 caracteres. Podrá corregirlo durante '.$hours.' horas.'" />
+                            <x-button variant="primary" type="submit" class="min-h-12 self-start">Registrar seguimiento</x-button>
+                        </form>
+                    @endif
                     @include('internships.partials.follow-ups', ['followUps' => $followUps])
                 </x-section>
             </div>
