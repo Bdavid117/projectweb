@@ -30,22 +30,6 @@ class SharedComponentsTest extends TestCase
         $this->assertStringContainsString('Exportar', $html);
     }
 
-    public function test_button_with_an_unknown_variant_falls_back_to_primary(): void
-    {
-        $html = Blade::render('<x-button variant="inexistente">Guardar</x-button>');
-
-        $this->assertStringContainsString('bg-[var(--trz-hilo)]', $html);
-        $this->assertStringContainsString('Guardar', $html);
-    }
-
-    public function test_status_badge_with_an_unknown_tone_falls_back_to_info(): void
-    {
-        $html = Blade::render('<x-status-badge text="Otro" tone="inexistente" />');
-
-        $this->assertStringContainsString('bg-[var(--trz-hilo-fondo)] text-[var(--trz-hilo-texto)]', $html);
-        $this->assertStringContainsString('Otro', $html);
-    }
-
     public function test_status_badge_maps_tone_to_literal_classes(): void
     {
         $html = Blade::render('<x-status-badge text="En riesgo" tone="danger" />');

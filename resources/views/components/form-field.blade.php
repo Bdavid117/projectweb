@@ -17,9 +17,7 @@
 @php
     $isTextarea = $type === 'textarea';
     $isSelect = $type === 'select';
-    // Solo valores escalares: si el navegador envió un arreglo (`campo[]=x`), old() lo devuelve y no se puede imprimir.
     $current = $type === 'password' ? null : old($name, $value);
-    $current = is_scalar($current) || $current instanceof \Stringable ? $current : null;
     $error = isset($errors) ? $errors->first($name) : null;
     $border = $error ? 'border-[var(--trz-alerta)]' : 'border-[var(--trz-borde-control)] hover:border-[var(--trz-tinta)] focus-within:border-[var(--trz-hilo)]';
     $surface = $readonly ? 'bg-[var(--trz-papel)]' : 'bg-[var(--trz-superficie)]';

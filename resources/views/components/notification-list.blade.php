@@ -11,18 +11,12 @@
             default => 'rounded-full bg-[var(--trz-hilo)] h-3.5 w-3.5 mt-[5px]',
         };
     @endphp
-    @php($unread = ! ($item['read'] ?? false))
-    <a href="{{ $item['url'] }}" @if($unread) data-unread @endif class="flex items-start gap-3.5 border-b border-[var(--trz-linea)] px-[18px] py-3.5 last:border-b-0 hover:bg-[var(--trz-hilo-fondo)] {{ $unread ? 'bg-[var(--trz-hilo-fondo)]/60' : '' }}">
+    <a href="{{ $item['url'] }}" class="flex items-start gap-3.5 border-b border-[var(--trz-linea)] px-[18px] py-3.5 last:border-b-0 hover:bg-[var(--trz-hilo-fondo)]">
         <span class="inline-block shrink-0 {{ $shape }}" aria-hidden="true"></span>
-        <span class="flex min-w-0 flex-1 flex-col gap-[3px]">
-            <span class="text-[15px] leading-snug text-[var(--trz-tinta)] {{ $unread ? 'font-bold' : 'font-medium' }}">
-                @if($unread)<span class="sr-only">Nuevo: </span>@endif{{ $item['text'] }}
-            </span>
+        <span class="flex min-w-0 flex-col gap-[3px]">
+            <span class="text-[15px] font-semibold leading-snug text-[var(--trz-tinta)]">{{ $item['text'] }}</span>
             <span class="text-[13px] text-[var(--trz-texto-2)]">{{ $item['meta'] }}</span>
         </span>
-        @if($unread)
-            <span class="mt-2 h-2 w-2 shrink-0 rounded-full bg-[var(--trz-alerta)]" aria-hidden="true"></span>
-        @endif
     </a>
 @empty
     <div class="flex items-center gap-3 px-[18px] py-7">

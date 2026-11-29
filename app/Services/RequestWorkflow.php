@@ -43,7 +43,7 @@ class RequestWorkflow
                     $stored[] = $path;
                     $request->attachments()->create([
                         'ruta' => $path,
-                        'nombre_original' => self::safeOriginalName($file),
+                        'nombre_original' => $file->getClientOriginalName(),
                         'mime' => $file->getMimeType() ?? 'application/octet-stream',
                         'tamano' => $file->getSize(),
                     ]);
@@ -94,13 +94,10 @@ class RequestWorkflow
                 throw new DomainException('Pase la solicitud a revisión antes de registrar la decisión.');
             }
 
-            // Dos decisiones simultáneas con el mismo número de acta nuevo: la segunda choca con la llave única y,
-            // en lugar de un 500, recupera el acta que creó la primera (createOrFirst usa un savepoint en Postgres).
-            $minute = CommitteeMinute::where('numero_acta', $numeroActa)->first()
-                ?? CommitteeMinute::createOrFirst(
-                    ['numero_acta' => $numeroActa],
-                    ['fecha' => today(), 'instancia' => 'Comité asesor']
-                );
+            $minute = CommitteeMinute::firstOrCreate(
+                ['numero_acta' => $numeroActa],
+                ['fecha' => today(), 'instancia' => 'Comité asesor']
+            );
 
             $locked->update([
                 'estado' => 'con_decision',
@@ -134,19 +131,6 @@ class RequestWorkflow
             ->unique()
             ->values()
             ->all();
-    }
-
-    /**
-     * Nombre original del soporte apto para la columna (255): se recorta conservando la extensión, porque un nombre
-     * más largo daba un 500 al guardar. También se quitan rutas y caracteres de control que envíe el navegador.
-     */
-    public static function safeOriginalName(UploadedFile $file): string
-    {
-        $name = preg_replace('/[\x00-\x1F\x7F]/u', '', basename(str_replace('\\', '/', $file->getClientOriginalName()))) ?: 'soporte';
-        $extension = pathinfo($name, PATHINFO_EXTENSION);
-        $suffix = $extension !== '' ? '.'.mb_substr($extension, 0, 10) : '';
-
-        return mb_strlen($name) <= 255 ? $name : mb_substr(pathinfo($name, PATHINFO_FILENAME), 0, 255 - mb_strlen($suffix)).$suffix;
     }
 
     private function record(CommitteeRequest $request, ?string $from, string $to, User $actor): void

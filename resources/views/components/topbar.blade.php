@@ -8,8 +8,7 @@
     $pageTitle = $title ? trim(explode(' · ', $title)[0]) : null;
     // La campana llega ya llena: el número y la lista viajan en la página y solo se piden de nuevo al abrirla.
     $notifications = $account ? \App\Support\Notifications::for($account) : [];
-    // El número de la campana cuenta solo lo no leído (#47).
-    $notificationCount = \App\Support\Notifications::unread($notifications);
+    $notificationCount = count($notifications);
     $linkBase = 'relative inline-flex h-[var(--topbar-height)] items-center gap-1.5 whitespace-nowrap px-3.5 text-[15px] transition-colors';
 @endphp
 
@@ -68,7 +67,7 @@
             <span class="text-sm font-semibold text-[var(--trz-tinta)]">{{ $period }}</span>
         </div>
 
-        <div class="relative" x-data="notifications('{{ route('notifications.index') }}', {{ $notificationCount }}, '{{ route('notifications.read') }}')" @keydown.escape.window="open = false" @click.outside="open = false">
+        <div class="relative" x-data="notifications('{{ route('notifications.index') }}', {{ $notificationCount }})" @keydown.escape.window="open = false" @click.outside="open = false">
             <button type="button" class="relative flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] text-[var(--trz-texto-2)] hover:bg-[var(--trz-hilo-fondo)]" aria-label="Notificaciones" aria-haspopup="true" :aria-expanded="open" @click="toggle()">
                 <x-ui-icon name="bell" class="h-5 w-5" />
                 <span x-show="count > 0" x-text="count" @if($notificationCount === 0) style="display: none" @endif class="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--trz-alerta)] px-1 text-[11px] font-bold text-[var(--trz-papel)]">{{ $notificationCount }}</span>

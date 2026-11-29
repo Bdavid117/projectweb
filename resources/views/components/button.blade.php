@@ -9,8 +9,7 @@
         'subtle' => 'bg-transparent px-3 py-2 text-[var(--trz-hilo-texto)] hover:bg-[var(--trz-hilo-fondo)]',
         'danger' => 'border-[1.5px] border-[var(--trz-alerta)] bg-[var(--trz-superficie)] px-[18px] py-2.5 text-[var(--trz-alerta)] hover:bg-[var(--trz-alerta-fondo)]',
     ];
-    // Una variante desconocida degrada a «primary» en vez de lanzar «Undefined array key» (#13).
-    $classes = $base . ' ' . ($variants[$variant] ?? $variants['primary']);
+    $classes = $base . ' ' . $variants[$variant];
     $tag = $href ? 'a' : 'button';
 @endphp
 <{{ $tag }}

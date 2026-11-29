@@ -94,7 +94,7 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => 'password_reset_tokens',
-            'expire' => 30, // minutos de validez del enlace de recuperación (#46)
+            'expire' => 60,
             'throttle' => 60,
         ],
     ],

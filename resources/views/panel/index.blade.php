@@ -36,7 +36,7 @@
                         <x-button variant="subtle" :href="route('advisories.index')">Mis asesorías</x-button>
                         <x-button variant="primary" icon="user-plus" :href="route('tutor-requests.index')">Solicitar tutoría</x-button>
                     @else
-                        <x-button variant="primary" icon="upload" :href="route('cargas.create')">Cargar Excel</x-button>
+                        <x-button variant="primary" icon="upload" disabled aria-disabled="true" title="Aún no disponible">Cargar Excel</x-button>
                     @endif
                 </div>
             </div>
@@ -87,7 +87,7 @@
                             </ul>
                             <p x-show="empty" @unless($noneMatch) x-cloak style="display: none" @endunless class="border-b border-[var(--trz-linea)] py-5 text-[15px] text-[var(--trz-texto-2)]">Ninguna de las situaciones recientes corresponde a este filtro. Quite algún tipo del mapa para verlas.</p>
                         </div>
-                        <x-link-arrow :href="route('students.index', [], false)">Ver {{ $isProfessor ? 'a todos mis tutorados' : 'todas las situaciones' }}</x-link-arrow>
+                        <x-link-arrow href="/estudiantes">Ver {{ $isProfessor ? 'a todos mis tutorados' : 'todas las situaciones' }}</x-link-arrow>
                     @endif
                 </x-section>
 

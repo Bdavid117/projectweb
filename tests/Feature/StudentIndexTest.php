@@ -53,9 +53,8 @@ class StudentIndexTest extends TestCase
 
     public function test_like_wildcards_in_the_search_are_treated_literally(): void
     {
-        // Solo <main>: la campana de Coordinación también nombra estudiantes (sus alertas abiertas).
-        $this->main('/estudiantes?q=%25')->assertSee('No hay estudiantes')->assertDontSee('Ruiz Salazar, Andrés');
-        $this->main('/estudiantes?q=_')->assertSee('No hay estudiantes')->assertDontSee('Ruiz Salazar, Andrés');
+        $this->get('/estudiantes?q=%25')->assertSee('No hay estudiantes')->assertDontSee('Ruiz Salazar, Andrés');
+        $this->get('/estudiantes?q=_')->assertSee('No hay estudiantes')->assertDontSee('Ruiz Salazar, Andrés');
     }
 
     public function test_filters_by_status_cohort_and_tutor_combine(): void
