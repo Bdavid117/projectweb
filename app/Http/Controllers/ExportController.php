@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AcademicTerm;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\Audit;
 use App\Support\StudentDossier;
 use App\Support\StudentRoster;
 use Dompdf\Dompdf;
@@ -26,6 +27,13 @@ class ExportController extends Controller
         $filters = StudentRoster::filters($request);
         $rows = StudentRoster::rows(StudentRoster::query($user, $filters, $term), $term);
 
+        // RF-39: cada exportación queda en la bitácora (qué, quién, formato y con qué filtros).
+        Audit::log($request, $user, 'exportacion_listado', [], [
+            'formato' => $this->isPdf($request) ? 'pdf' : 'excel',
+            'filtros' => array_filter($filters, fn ($value) => $value !== '' && $value !== 0),
+            'filas' => count($rows),
+        ]);
+
         return $this->isPdf($request)
             ? $this->listPdf($rows, $this->describeFilters($filters), $user->name)
             : $this->listExcel($rows);
@@ -35,6 +43,8 @@ class ExportController extends Controller
     public function student(Request $request, Student $student): StreamedResponse|Response
     {
         $this->authorize('view', $student);
+
+        Audit::log($request, $student, 'exportacion_ficha', [], ['formato' => $this->isPdf($request) ? 'pdf' : 'excel']);
 
         $data = StudentDossier::build($student);
         $filename = 'ficha-'.$student->codigo.'-'.now()->format('Ymd-His');
