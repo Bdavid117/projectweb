@@ -114,12 +114,19 @@ document.addEventListener('focusout', (event) => setPlaying(event, false));
 // HTMLUnknownElement anidados y el navegador no los pinta. Todos sus trazos son path/rect/circle/line autocerrados, por lo
 // que basta reconstruirlos como nodos SVG hermanos. Si una versión futura ya los crea bien, no hace nada.
 // Además retira el <title> en inglés (tooltip no deseado): los íconos son decorativos.
+// Y respeta «reducir movimiento» también en su :hover interno, que el paquete anima sin consultar la preferencia.
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const stillSheet = new CSSStyleSheet();
+stillSheet.replaceSync('@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }');
 
 const repair = (icon) => {
     const svg = icon.shadowRoot?.querySelector('svg');
     if (!svg) return;
 
+    if (!icon.shadowRoot.adoptedStyleSheets.includes(stillSheet)) {
+        icon.shadowRoot.adoptedStyleSheets = [...icon.shadowRoot.adoptedStyleSheets, stillSheet];
+    }
     svg.querySelector('title')?.remove();
 
     const broken = [...svg.querySelectorAll('*')].filter((node) => node.namespaceURI !== SVG_NS);
