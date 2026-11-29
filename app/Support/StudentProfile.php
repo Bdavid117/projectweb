@@ -80,7 +80,7 @@ class StudentProfile
                 'advance' => (int) round((float) $r->porcentaje_avance),
             ])->all(),
             'timeline' => self::timeline($student),
-            'theses' => self::theses($student),
+            'theses' => self::theses($student, $viewer),
             'internships' => self::internships($student, $viewer),
             'requests' => self::requests($student),
             'progress' => [
@@ -217,9 +217,10 @@ class StudentProfile
             })->all();
     }
 
-    private static function theses(Student $student): array
+    /** Trabajos de grado (el vigente primero) con su traza de estados (RF-20); `manageUrl` si el usuario puede abrirlo. */
+    private static function theses(Student $student, ?User $viewer): array
     {
-        return $student->theses()->with(['director', 'term'])->get()->map(function ($thesis) {
+        return $student->theses()->with(['director', 'term'])->orderByRaw("estado = 'cancelado'")->latest('id')->get()->map(function (Thesis $thesis) use ($viewer) {
             [$status, $tone] = Thesis::statusBadge($thesis->estado);
 
             return [
@@ -227,6 +228,8 @@ class StudentProfile
                 'meta' => 'Director: '.($thesis->director ? 'Prof. '.$thesis->director->name : 'sin asignar').' · '.$thesis->term->codigo.'S',
                 'status' => $status,
                 'tone' => $tone,
+                'history' => ThesisDetail::history($thesis),
+                'manageUrl' => $viewer?->can('view', $thesis) ? route('theses.manage', $thesis) : null,
             ];
         })->all();
     }

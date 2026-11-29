@@ -167,12 +167,23 @@
                     @endif
                     @forelse($theses as $process)
                         @if($loop->first)<ul class="flex flex-col border-t border-[var(--trz-linea)]">@endif
-                        <li class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--trz-linea)] py-4">
-                            <div class="flex flex-col gap-0.5">
-                                <p class="text-base font-semibold text-[var(--trz-tinta)]">{{ $process['title'] }}</p>
-                                <p class="text-sm text-[var(--trz-texto-2)]">{{ $process['meta'] }}</p>
+                        <li class="flex flex-col gap-5 border-b border-[var(--trz-linea)] py-5">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex flex-col gap-0.5">
+                                    <p class="text-base font-semibold text-[var(--trz-tinta)]">{{ $process['title'] }}</p>
+                                    <p class="text-sm text-[var(--trz-texto-2)]">{{ $process['meta'] }}</p>
+                                </div>
+                                <div class="flex shrink-0 items-center gap-4">
+                                    <x-status-badge :text="$process['status']" :tone="$process['tone']" />
+                                    @if($process['manageUrl'])
+                                        <x-link-arrow :href="$process['manageUrl']" class="print:hidden">Abrir trabajo</x-link-arrow>
+                                    @endif
+                                </div>
                             </div>
-                            <x-status-badge :text="$process['status']" :tone="$process['tone']" />
+                            <div class="flex max-w-[640px] flex-col gap-3">
+                                <h3 class="text-base font-semibold text-[var(--trz-tinta)]">Traza de estados</h3>
+                                @include('theses.partials.history', ['history' => $process['history']])
+                            </div>
                         </li>
                         @if($loop->last)</ul>@endif
                     @empty
