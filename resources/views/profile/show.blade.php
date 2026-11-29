@@ -63,7 +63,7 @@
 
                 <x-section title="Acciones rápidas">
                     <ul class="flex flex-col border-t border-[var(--trz-linea)]">
-                        @foreach([['file-text', 'Mis solicitudes', '/solicitudes'], ['sparkles', 'Mis experiencias', '/experiencias'], ['graduation-cap', 'Mi trabajo de grado', '/trabajo-de-grado'], ['book-open', 'Mi historia académica', '/historia-academica'], ['briefcase', 'Mi práctica', '/practica']] as [$icon, $label, $href])
+                        @foreach([['file-text', 'Mis solicitudes', route('requests.index', [], false)], ['sparkles', 'Mis experiencias', route('experiencias.index', [], false)], ['graduation-cap', 'Mi trabajo de grado', route('thesis.show', [], false)], ['book-open', 'Mi historia académica', route('academic-history.index', [], false)], ['briefcase', 'Mi práctica', route('internship.show', [], false)]] as [$icon, $label, $href])
                             <li class="border-b border-[var(--trz-linea)]">
                                 <a href="{{ $href }}" class="flex items-center gap-3.5 py-3.5 hover:bg-[var(--trz-hilo-fondo)]">
                                     <x-ui-icon :name="$icon" class="h-[22px] w-[22px] shrink-0 text-[var(--trz-hilo-texto)]" />

@@ -34,18 +34,18 @@ class Navigation
     {
         return [
             self::group(null, null, [
-                ['key' => 'panel', 'icon' => 'layout-dashboard', 'label' => 'Panel', 'href' => '/panel', 'tab' => true],
+                ['key' => 'panel', 'icon' => 'layout-dashboard', 'label' => 'Panel', 'href' => self::to('panel.index'), 'tab' => true],
             ], $active),
             self::group('Mi trayectoria', 'trending-up', [
-                ['key' => 'perfil', 'icon' => 'user', 'label' => 'Mi perfil', 'href' => '/perfil'],
-                ['key' => 'historia', 'icon' => 'book-open', 'label' => 'Mi historia académica', 'href' => '/historia-academica'],
-                ['key' => 'trabajo-grado', 'icon' => 'graduation-cap', 'label' => 'Mi trabajo de grado', 'href' => '/trabajo-de-grado'],
-                ['key' => 'practica', 'icon' => 'briefcase', 'label' => 'Mi práctica', 'href' => '/practica'],
+                ['key' => 'perfil', 'icon' => 'user', 'label' => 'Mi perfil', 'href' => self::to('profile.show')],
+                ['key' => 'historia', 'icon' => 'book-open', 'label' => 'Mi historia académica', 'href' => self::to('academic-history.index')],
+                ['key' => 'trabajo-grado', 'icon' => 'graduation-cap', 'label' => 'Mi trabajo de grado', 'href' => self::to('thesis.show')],
+                ['key' => 'practica', 'icon' => 'briefcase', 'label' => 'Mi práctica', 'href' => self::to('internship.show')],
             ], $active),
             self::group(null, null, [
-                ['key' => 'solicitudes', 'icon' => 'file-text', 'label' => 'Solicitudes', 'href' => '/solicitudes', 'tab' => true],
-                ['key' => 'experiencias', 'icon' => 'sparkles', 'label' => 'Experiencias', 'href' => '/experiencias', 'tab' => true],
-                ['key' => 'mi-tutor', 'icon' => 'users', 'label' => 'Mi tutor', 'href' => '/mi-tutor'],
+                ['key' => 'solicitudes', 'icon' => 'file-text', 'label' => 'Solicitudes', 'href' => self::to('requests.index'), 'tab' => true],
+                ['key' => 'experiencias', 'icon' => 'sparkles', 'label' => 'Experiencias', 'href' => self::to('experiencias.index'), 'tab' => true],
+                ['key' => 'mi-tutor', 'icon' => 'users', 'label' => 'Mi tutor', 'href' => self::to('my-tutor.show')],
             ], $active),
         ];
     }
@@ -61,10 +61,10 @@ class Navigation
         return [
             self::group(null, null, $items, $active),
             self::group('Tutoría', 'users-round', [
-                ['key' => 'mis-asesorias', 'icon' => 'users', 'label' => 'Mis asesorías', 'href' => '/mis-asesorias'],
-                ['key' => 'solicitar-tutoria', 'icon' => 'user-plus', 'label' => 'Solicitar tutoría', 'href' => '/tutoria/solicitudes'],
-                ['key' => 'mis-practicas', 'icon' => 'briefcase', 'label' => 'Mis prácticas', 'href' => '/mis-practicas'],
-                ['key' => 'mis-trabajos-grado', 'icon' => 'graduation-cap', 'label' => 'Mis trabajos de grado', 'href' => '/mis-trabajos-de-grado'],
+                ['key' => 'mis-asesorias', 'icon' => 'users', 'label' => 'Mis asesorías', 'href' => self::to('advisories.index')],
+                ['key' => 'solicitar-tutoria', 'icon' => 'user-plus', 'label' => 'Solicitar tutoría', 'href' => self::to('tutor-requests.index')],
+                ['key' => 'mis-practicas', 'icon' => 'briefcase', 'label' => 'Mis prácticas', 'href' => self::to('internships.index')],
+                ['key' => 'mis-trabajos-grado', 'icon' => 'graduation-cap', 'label' => 'Mis trabajos de grado', 'href' => self::to('theses.index')],
             ], $active, tab: true),
         ];
     }
@@ -72,23 +72,29 @@ class Navigation
     private static function coordinatorItems(): array
     {
         return [
-            ['key' => 'panel', 'icon' => 'layout-dashboard', 'label' => 'Panel', 'href' => '/panel', 'tab' => true],
-            ['key' => 'estudiantes', 'icon' => 'users', 'label' => 'Estudiantes', 'href' => '/estudiantes', 'tab' => true],
-            ['key' => 'solicitudes', 'icon' => 'file-text', 'label' => 'Solicitudes', 'href' => '/solicitudes', 'tab' => true],
-            ['key' => 'experiencias', 'icon' => 'sparkles', 'label' => 'Experiencias', 'href' => '/experiencias'],
-            ['key' => 'indicadores', 'icon' => 'bar-chart-3', 'label' => 'Indicadores', 'href' => '/indicadores'],
+            ['key' => 'panel', 'icon' => 'layout-dashboard', 'label' => 'Panel', 'href' => self::to('panel.index'), 'tab' => true],
+            ['key' => 'estudiantes', 'icon' => 'users', 'label' => 'Estudiantes', 'href' => self::to('students.index'), 'tab' => true],
+            ['key' => 'solicitudes', 'icon' => 'file-text', 'label' => 'Solicitudes', 'href' => self::to('requests.index'), 'tab' => true],
+            ['key' => 'experiencias', 'icon' => 'sparkles', 'label' => 'Experiencias', 'href' => self::to('experiencias.index')],
+            ['key' => 'indicadores', 'icon' => 'bar-chart-3', 'label' => 'Indicadores', 'href' => self::to('indicators.index')],
         ];
     }
 
     private static function adminItems(): array
     {
         return [
-            ['key' => 'usuarios', 'icon' => 'users', 'label' => 'Usuarios y roles', 'href' => '/admin/usuarios'],
-            ['key' => 'cargas', 'icon' => 'file-spreadsheet', 'label' => 'Cargas desde Excel', 'href' => '/admin/cargas'],
-            ['key' => 'catalogos', 'icon' => 'book-marked', 'label' => 'Catálogos', 'href' => '/admin/catalogos'],
-            ['key' => 'sincronizaciones', 'icon' => 'refresh-cw', 'label' => 'Sincronización', 'href' => '/admin/sincronizaciones'],
-            ['key' => 'bitacora', 'icon' => 'scroll-text', 'label' => 'Bitácora', 'href' => '/admin/bitacora'],
+            ['key' => 'usuarios', 'icon' => 'users', 'label' => 'Usuarios y roles', 'href' => self::to('users.index')],
+            ['key' => 'cargas', 'icon' => 'file-spreadsheet', 'label' => 'Cargas desde Excel', 'href' => self::to('cargas.index')],
+            ['key' => 'catalogos', 'icon' => 'book-marked', 'label' => 'Catálogos', 'href' => self::to('catalogos.index')],
+            ['key' => 'sincronizaciones', 'icon' => 'refresh-cw', 'label' => 'Sincronización', 'href' => self::to('sincronizaciones.index')],
+            ['key' => 'bitacora', 'icon' => 'scroll-text', 'label' => 'Bitácora', 'href' => self::to('bitacora.index')],
         ];
+    }
+
+    /** Ruta con nombre, relativa: los enlaces no dependen de APP_URL (#17). */
+    private static function to(string $name): string
+    {
+        return route($name, [], false);
     }
 
     /** @param  list<array<string, mixed>>  $items */
