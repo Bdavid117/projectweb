@@ -5,7 +5,7 @@
 <x-form-field label="Colegio de egreso *" name="school_id" type="select" help="Si su colegio no aparece, pida a Coordinación que lo agregue al catálogo.">
     <option value="">Seleccione el colegio</option>
     @foreach($schools as $id => $label)
-        <option value="{{ $id }}" @selected((string) old('school_id', $admission?->school_id) === (string) $id)>{{ $label }}</option>
+        <option value="{{ $id }}" @selected(\App\Support\Input::old('school_id', $admission?->school_id) === (string) $id)>{{ $label }}</option>
     @endforeach
 </x-form-field>
 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">

@@ -23,7 +23,7 @@
                         <x-form-field :label="$field['label']" :name="$field['name']" type="select">
                             <option value="">Seleccione una opción</option>
                             @foreach($field['options'] as $value => $label)
-                                <option value="{{ $value }}" @selected((string) old($field['name'], $valueOf($field['name'])) === (string) $value)>{{ $label }}</option>
+                                <option value="{{ $value }}" @selected(\App\Support\Input::old($field['name'], $valueOf($field['name'])) === (string) $value)>{{ $label }}</option>
                             @endforeach
                         </x-form-field>
                     @else

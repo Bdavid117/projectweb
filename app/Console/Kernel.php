@@ -14,6 +14,9 @@ class Kernel extends ConsoleKernel
     {
         // RF-37: las reglas de alertas tempranas se evalúan cada día antes de que empiece la jornada.
         $schedule->command('alertas:evaluar')->dailyAt('06:00')->withoutOverlapping();
+
+        // #38: soportes que quedaron escritos sin registro si una radicación falló a mitad.
+        $schedule->command('soportes:limpiar')->weeklyOn(0, '03:00')->withoutOverlapping();
     }
 
     /**

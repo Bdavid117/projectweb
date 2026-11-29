@@ -20,7 +20,16 @@ class UpdateProfileRequest extends FormRequest
             'telefono' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\s-]+$/'],
             'direccion' => ['nullable', 'string', 'max:255'],
             'ciudad' => ['nullable', 'string', 'max:255'],
+            // Cambiar el correo cambia el usuario de acceso: se confirma con la contraseña actual (#38).
+            'current_password' => [Rule::requiredIf(fn () => $this->changesEmail()), 'nullable', 'string', 'current_password'],
         ];
+    }
+
+    private function changesEmail(): bool
+    {
+        $email = $this->input('email');
+
+        return is_string($email) && mb_strtolower(trim($email)) !== $this->user()->email;
     }
 
     public function messages(): array
@@ -35,6 +44,8 @@ class UpdateProfileRequest extends FormRequest
             'telefono.max' => 'El teléfono no puede superar los :max caracteres.',
             'direccion.max' => 'La dirección no puede superar los :max caracteres.',
             'ciudad.max' => 'La ciudad no puede superar los :max caracteres.',
+            'current_password.required' => 'Para cambiar el correo de acceso, escriba su contraseña actual.',
+            'current_password.current_password' => 'La contraseña actual no es correcta.',
         ];
     }
 }
