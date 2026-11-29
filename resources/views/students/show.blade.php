@@ -151,6 +151,9 @@
                         <div class="flex flex-col gap-1">
                             <p class="text-[15px] font-bold text-[var(--trz-tinta)]">Información restringida</p>
                             <p class="text-sm leading-relaxed text-[var(--trz-texto-2)]">El perfil psicosocial y de salud solo es visible para Coordinación. Cada consulta queda auditada.</p>
+                            @if($canViewHealth)
+                                <div class="pt-1 print:hidden"><x-link-arrow :href="route('health-profile.show', $student['id'])">Consultar perfil psicosocial y de salud</x-link-arrow></div>
+                            @endif
                         </div>
                     </div>
                 </div>

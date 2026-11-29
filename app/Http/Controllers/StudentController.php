@@ -80,6 +80,7 @@ class StudentController extends Controller
             'canRegisterInternship' => $user->can('create', Internship::class),
             'canRegisterThesis' => $user->can('create', Thesis::class) && ! $student->theses()->where('estado', '!=', 'cancelado')->exists(),
             'canEditAdmission' => $user->role === Role::Coordinacion,
+            'canViewHealth' => $user->can('viewHealth', $student),
             'canSync' => $user->role === Role::Coordinacion,
             'lastSync' => rescue(fn () => ($at = $student->academicRecords()->max('sincronizado_en'))
                 ? \Illuminate\Support\Carbon::parse($at)->format('d/m/Y H:i') : null, null, false),

@@ -9,6 +9,7 @@ use App\Http\Controllers\AlertController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ExperienceController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\HealthProfileController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InternshipController;
 use App\Http\Controllers\InternshipFollowUpController;
@@ -122,6 +123,9 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:coordinacion')->group(function () {
         Route::get('/estudiantes/{student}/perfil-ingreso/editar', [AdmissionProfileController::class, 'edit'])->name('admission-profile.edit');
         Route::put('/estudiantes/{student}/perfil-ingreso', [AdmissionProfileController::class, 'update'])->name('admission-profile.update');
+        Route::get('/estudiantes/{student}/perfil-salud', [HealthProfileController::class, 'show'])->name('health-profile.show');
+        Route::get('/estudiantes/{student}/perfil-salud/editar', [HealthProfileController::class, 'edit'])->name('health-profile.edit');
+        Route::put('/estudiantes/{student}/perfil-salud', [HealthProfileController::class, 'update'])->name('health-profile.update');
     });
     Route::get('/trabajo-de-grado', [ThesisController::class, 'show'])->middleware('role:estudiante')->name('thesis.show');
     Route::put('/trabajo-de-grado', [ThesisController::class, 'update'])->middleware('role:estudiante')->name('thesis.update');
