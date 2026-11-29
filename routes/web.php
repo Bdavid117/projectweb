@@ -125,6 +125,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/estudiantes/{student}/practica', [InternshipManagementController::class, 'store'])->name('internships.store');
     });
 
+    // El asesor ve solo la práctica que asesora (no la ficha, que exige el vínculo de tutoría aceptado); Coordinación ve todas.
+    Route::get('/mis-practicas', [InternshipManagementController::class, 'index'])->middleware('role:profesor')->name('internships.index');
+    Route::get('/practicas/{practica}', [InternshipManagementController::class, 'show'])->middleware('role:profesor,coordinacion')->name('internships.manage');
+
     Route::get('/indicadores', [IndicatorController::class, 'index'])
         ->middleware('role:coordinacion')
         ->name('indicators.index');

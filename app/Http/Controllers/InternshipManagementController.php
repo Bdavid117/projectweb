@@ -10,6 +10,7 @@ use App\Models\Internship;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\InternshipDetail;
 use App\Support\Navigation;
 use App\Support\StudentProfile;
 use Illuminate\Http\RedirectResponse;
@@ -17,7 +18,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
-/** Lado del personal de la práctica empresarial: alta por Coordinación (RF-21). El lado del estudiante es InternshipController. */
+/**
+ * Lado del personal de la práctica empresarial: alta por Coordinación (RF-21) y la pantalla de la práctica para el asesor y
+ * Coordinación. El lado del estudiante es InternshipController.
+ */
 class InternshipManagementController extends Controller
 {
     public function create(Request $request, Student $student): View
@@ -60,7 +64,49 @@ class InternshipManagementController extends Controller
             return $internship;
         });
 
-        return redirect()->route('students.show', $student)->with('status', 'Práctica registrada correctamente.');
+        return redirect()->route('internships.manage', $internship)->with('status', 'Práctica registrada correctamente.');
+    }
+
+    /** «Mis prácticas»: las prácticas que asesora el profesor, tenga o no vínculo de tutoría con el estudiante. */
+    public function index(Request $request): View
+    {
+        $user = $request->user();
+
+        $internships = Internship::where('asesor_id', $user->id)
+            ->with(['student.user', 'company', 'term'])->withCount('followUps')
+            ->orderByRaw('fecha_fin is not null')->latest('fecha_inicio')->get()
+            ->map(fn (Internship $internship) => InternshipDetail::summary($internship) + [
+                'student' => $internship->student->user?->name ?? $internship->student->codigo,
+                'code' => $internship->student->codigo,
+                'followUpCount' => $internship->follow_ups_count,
+            ]);
+
+        return view('internships.index', [
+            'user' => $user->viewData(),
+            'navGroups' => Navigation::forRole($user->role, 'mis-practicas'),
+            'internships' => $internships,
+        ]);
+    }
+
+    /** Práctica con sus seguimientos y apreciaciones, para el asesor y Coordinación. */
+    public function show(Request $request, Internship $practica): View
+    {
+        $this->authorize('view', $practica);
+
+        $user = $request->user();
+        $student = $practica->student;
+        $canSeeProfile = $user->can('view', $student);
+
+        return view('internships.show', [
+            'user' => $user->viewData(),
+            'navGroups' => Navigation::forRole($user->role, $user->role === Role::Profesor ? 'mis-practicas' : 'estudiantes'),
+            'student' => StudentProfile::header($student),
+            'back' => $canSeeProfile ? route('students.show', $student) : route('internships.index'),
+            'backLabel' => $canSeeProfile ? ($student->user?->name ?? $student->codigo) : 'Mis prácticas',
+            'internship' => InternshipDetail::summary($practica),
+            'followUps' => InternshipDetail::followUps($practica, $user),
+            'appraisals' => InternshipDetail::appraisals($practica),
+        ]);
     }
 
     private function newCompany(Request $request, array $data): Company

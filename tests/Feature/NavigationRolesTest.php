@@ -28,7 +28,7 @@ class NavigationRolesTest extends TestCase
         $tutoring = $groups->firstWhere('label', 'Tutoría');
 
         $this->assertNotNull($tutoring);
-        $this->assertSame(['mis-asesorias', 'solicitar-tutoria'], collect($tutoring['items'])->pluck('key')->all());
+        $this->assertSame(['mis-asesorias', 'solicitar-tutoria', 'mis-practicas'], collect($tutoring['items'])->pluck('key')->all());
         $this->assertSame('/mis-asesorias', $this->items(Role::Profesor)['mis-asesorias']['href']);
         $this->assertSame('/tutoria/solicitudes', $this->items(Role::Profesor)['solicitar-tutoria']['href']);
         // «Registrar tutoría» apuntaba a la misma página que «Mis asesorías»: ahora se registra desde cada estudiante vinculado.
@@ -37,6 +37,7 @@ class NavigationRolesTest extends TestCase
         foreach ([Role::Coordinacion, Role::Estudiante] as $role) {
             $this->assertArrayNotHasKey('mis-asesorias', $this->items($role));
             $this->assertArrayNotHasKey('solicitar-tutoria', $this->items($role));
+            $this->assertArrayNotHasKey('mis-practicas', $this->items($role));
         }
     }
 
