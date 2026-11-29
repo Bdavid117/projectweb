@@ -1,12 +1,12 @@
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="Estudiantes · Trayectoria Estudiantil">
     <x-page>
         <x-page-header title="Estudiantes" :subtitle="$activeCount.' '.($activeCount === 1 ? 'estudiante activo' : 'estudiantes activos').' '.($scopedToTutor ? 'entre sus tutorados' : 'en el programa').'.'">
-            @if($canFilterByTutor)
-                <x-slot:actions>
-                    <x-button variant="subtle" icon="download" disabled aria-disabled="true" title="Aún no disponible">Exportar</x-button>
+            <x-slot:actions>
+                <x-export-menu :excel="route('students.export', $exportParams)" :pdf="route('students.export', $exportParams + ['formato' => 'pdf'])" />
+                @if($canFilterByTutor)
                     <x-button variant="primary" icon="upload" disabled aria-disabled="true" title="Aún no disponible">Cargar Excel</x-button>
-                </x-slot:actions>
-            @endif
+                @endif
+            </x-slot:actions>
         </x-page-header>
 
         <x-filter-bar :action="route('students.index')">

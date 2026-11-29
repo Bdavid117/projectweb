@@ -13,6 +13,7 @@
                 </div>
                 <div class="flex shrink-0 flex-wrap items-center gap-3 print:hidden">
                     <x-button variant="secondary" icon="printer" x-data @click="window.print()">Imprimir ficha</x-button>
+                    <x-export-menu label="Exportar ficha" :excel="route('students.ficha-export', $student['id'])" :pdf="route('students.ficha-export', ['student' => $student['id'], 'formato' => 'pdf'])" />
                     @if($canRegisterTutorship)
                         <x-button variant="primary" icon="message-square" :href="route('tutorships.create', $student['id'])">Registrar tutoría</x-button>
                     @endif
