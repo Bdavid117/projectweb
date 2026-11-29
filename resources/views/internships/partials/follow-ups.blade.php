@@ -8,7 +8,7 @@
             <p class="text-[15px] leading-relaxed text-[var(--trz-tinta)]">{{ $followUp['observation'] }}</p>
         </div>
         @if($followUp['editUrl'] ?? null)
-            <x-link-arrow :href="$followUp['editUrl']" icon="pencil" class="shrink-0 print:hidden">Editar</x-link-arrow>
+            <x-link-arrow :href="$followUp['editUrl']" icon="pencil" class="shrink-0 print:hidden">Editar<span class="sr-only"> el seguimiento del {{ $followUp['date'] }}</span></x-link-arrow>
         @endif
     </li>
     @if($loop->last)</ul>@endif
