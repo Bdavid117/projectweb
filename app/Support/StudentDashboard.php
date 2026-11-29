@@ -23,7 +23,7 @@ class StudentDashboard
                 'status' => Labels::requestStatus($r),
             ])->all();
 
-        $thesis = Thesis::where('student_id', $student->id)->latest('id')->first();
+        $thesis = Thesis::where('student_id', $student->id)->orderByRaw("estado = 'cancelado'")->latest('id')->first();
         $internship = Internship::where('student_id', $student->id)->latest('id')->first();
 
         $progress = $latest ? (int) round((float) $latest->porcentaje_avance) : null;
@@ -61,7 +61,8 @@ class StudentDashboard
         };
         $thesisState = match (true) {
             $thesis === null => 'pending',
-            $thesis->estado === 'en_desarrollo' => 'current',
+            in_array($thesis->estado, Thesis::EN_CURSO, true) => 'current',
+            $thesis->estado === 'cancelado' => 'pending',
             default => 'done',
         };
 
@@ -75,7 +76,7 @@ class StudentDashboard
                     default => 'Terminó el '.Labels::date($internship->fecha_fin),
                 }],
                 ['key' => 'trabajo', 'title' => 'Trabajo de grado', 'state' => $thesisState, 'detail' => $thesis
-                    ? ucfirst(Labels::thesisModality($thesis->modalidad)).', '.($thesis->estado === 'en_desarrollo' ? 'desde '.Labels::termLabel($thesis->term) : Labels::stateLabel($thesis->estado))
+                    ? ucfirst(Labels::thesisModality($thesis->modalidad)).', '.($thesis->estado === 'en_desarrollo' ? 'desde '.Labels::termLabel($thesis->term) : mb_strtolower(Thesis::statusBadge($thesis->estado)[0]))
                     : 'Sin registrar'],
                 ['key' => 'grado', 'title' => 'Grado', 'state' => 'pending', 'detail' => 'Meta del plan'],
             ],

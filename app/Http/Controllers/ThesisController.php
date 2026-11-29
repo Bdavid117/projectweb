@@ -24,11 +24,7 @@ class ThesisController extends Controller
             'navGroups' => Navigation::forRole($user->role, 'trabajo-grado'),
             'thesis' => $thesis,
             'teachers' => User::where('role', Role::Profesor->value)->orderBy('name')->pluck('name', 'id'),
-            'status' => $thesis ? match ($thesis->estado) {
-                'en_desarrollo' => ['En desarrollo', 'warning'],
-                'finalizado' => ['Finalizado', 'success'],
-                default => [ucfirst(str_replace('_', ' ', $thesis->estado)), 'info'],
-            } : null,
+            'status' => $thesis ? Thesis::statusBadge($thesis->estado) : null,
         ]);
     }
 

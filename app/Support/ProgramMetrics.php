@@ -100,7 +100,7 @@ class ProgramMetrics
         $internships = Internship::whereDate('fecha_inicio', '<=', today())
             ->where(fn ($q) => $q->whereNull('fecha_fin')->orWhereDate('fecha_fin', '>=', today()))
             ->count();
-        $theses = Thesis::where('estado', 'en_desarrollo')->count();
+        $theses = Thesis::whereIn('estado', Thesis::EN_CURSO)->count();
 
         $periodRequests = CommitteeRequest::query()->where('term_id', $term?->id ?? 0);
         $filed = (clone $periodRequests)->count();
@@ -180,7 +180,7 @@ class ProgramMetrics
         $inPractice = Internship::whereDate('fecha_inicio', '<=', today())
             ->where(fn ($q) => $q->whereNull('fecha_fin')->orWhereDate('fecha_fin', '>=', today()))
             ->pluck('student_id')->flip();
-        $inThesis = Thesis::where('estado', 'en_desarrollo')->pluck('student_id')->flip();
+        $inThesis = Thesis::whereIn('estado', Thesis::EN_CURSO)->pluck('student_id')->flip();
         $term = $this->term();
         $tutored = $term ? TutorAssignment::where('term_id', $term->id)->pluck('student_id')->flip() : collect();
         $lastTutorship = Tutorship::selectRaw('student_id, max(fecha) as ultima')->groupBy('student_id')->pluck('ultima', 'student_id');

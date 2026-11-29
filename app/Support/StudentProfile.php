@@ -9,6 +9,7 @@ use App\Models\CommitteeRequest;
 use App\Models\Internship;
 use App\Models\Intervention;
 use App\Models\Student;
+use App\Models\Thesis;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -219,11 +220,7 @@ class StudentProfile
     private static function theses(Student $student): array
     {
         return $student->theses()->with(['director', 'term'])->get()->map(function ($thesis) {
-            [$status, $tone] = match ($thesis->estado) {
-                'en_desarrollo' => ['En desarrollo', 'warning'],
-                'finalizado' => ['Finalizado', 'success'],
-                default => [ucfirst(str_replace('_', ' ', $thesis->estado)), 'info'],
-            };
+            [$status, $tone] = Thesis::statusBadge($thesis->estado);
 
             return [
                 'title' => 'Trabajo de grado · modalidad '.Labels::thesisModality($thesis->modalidad),
