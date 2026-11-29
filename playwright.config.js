@@ -26,7 +26,7 @@ export default defineConfig({
             ['webkit', devices['Desktop Safari']],
         ].map(([name, device]) => ({
             name,
-            use: { ...device, storageState: 'playwright/.auth/coordinacion.json' },
+            use: { ...device, storageState: 'playwright/.auth/coordinacion.json' /* por defecto; cada spec puede usar otra sesión */ },
             dependencies: ['setup'],
         })),
     ],
