@@ -129,6 +129,9 @@ Route::middleware('auth')->group(function () {
     // El asesor ve solo la práctica que asesora (no la ficha, que exige el vínculo de tutoría aceptado); Coordinación ve todas.
     Route::get('/mis-practicas', [InternshipManagementController::class, 'index'])->middleware('role:profesor')->name('internships.index');
     Route::get('/practicas/{practica}', [InternshipManagementController::class, 'show'])->middleware('role:profesor,coordinacion')->name('internships.manage');
+    // RF-24: apreciación final del jefe o del asesor, cada una con su fecha; la registran el asesor y Coordinación.
+    Route::put('/practicas/{practica}/apreciaciones/{tipo}', [InternshipManagementController::class, 'appraise'])
+        ->middleware('role:profesor,coordinacion')->whereIn('tipo', ['jefe', 'asesor'])->name('internships.appraise');
 
     // RF-23: seguimientos periódicos del asesor; su autor los corrige o borra dentro de la ventana de edición.
     Route::middleware('role:profesor')->group(function () {

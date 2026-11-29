@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\Requests\AppraiseInternshipRequest;
 use App\Http\Requests\StoreInternshipRequest;
 use App\Models\AcademicTerm;
 use App\Models\Company;
@@ -106,9 +107,20 @@ class InternshipManagementController extends Controller
             'internship' => InternshipDetail::summary($practica),
             'followUps' => InternshipDetail::followUps($practica, $user),
             'canFollowUp' => $user->can('followUp', $practica),
+            'canAppraise' => $user->can('appraise', $practica),
             'hours' => config('program.tutorship_edit_hours'),
             'appraisals' => InternshipDetail::appraisals($practica),
         ]);
+    }
+
+    /** RF-24: guarda una apreciación con su fecha; la otra no se toca. */
+    public function appraise(AppraiseInternshipRequest $request, Internship $practica): RedirectResponse
+    {
+        Audit::update($request, $practica, $request->validated(), 'apreciacion_practica_registrada');
+
+        $label = Internship::APRECIACIONES[$request->route('tipo')];
+
+        return redirect()->route('internships.manage', $practica)->with('status', $label.' guardada correctamente.');
     }
 
     private function newCompany(Request $request, array $data): Company

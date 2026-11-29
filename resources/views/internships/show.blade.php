@@ -34,8 +34,26 @@
             </div>
 
             <aside class="flex flex-col gap-8">
-                <x-section title="Apreciaciones finales">
-                    @include('internships.partials.appraisals', ['appraisals' => $appraisals])
+                <x-section title="Apreciaciones finales" note="La del jefe inmediato y la del asesor, independientes y cada una con su fecha.">
+                    @if($canAppraise)
+                        @foreach($appraisals as $key => $appraisal)
+                            <form method="POST" action="{{ route('internships.appraise', [$internship['id'], $key]) }}" class="flex flex-col gap-4 rounded-[var(--radius-xl)] border border-[var(--trz-linea)] bg-[var(--trz-superficie)] p-6">
+                                @csrf
+                                @method('PUT')
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h3 class="text-lg font-semibold text-[var(--trz-tinta)]">{{ $appraisal['label'] }}</h3>
+                                    @if($appraisal['text'] === null)
+                                        <x-status-badge text="Pendiente" tone="warning" />
+                                    @endif
+                                </div>
+                                <x-form-field :label="$appraisal['label'].' *'" :name="'apreciacion_'.$key" type="textarea" :rows="4" :value="$appraisal['text']" help="Mínimo 10 caracteres" />
+                                <x-form-field label="Fecha *" :name="'apreciacion_'.$key.'_fecha'" type="date" icon="calendar" :value="$appraisal['dateValue'] ?? now()->format('Y-m-d')" />
+                                <x-button variant="secondary" type="submit" class="min-h-12 self-start">Guardar apreciación</x-button>
+                            </form>
+                        @endforeach
+                    @else
+                        @include('internships.partials.appraisals', ['appraisals' => $appraisals])
+                    @endif
                 </x-section>
             </aside>
         </div>
