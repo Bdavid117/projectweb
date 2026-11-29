@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\Requests\ChangeThesisStatusRequest;
 use App\Http\Requests\StoreThesisRequest;
 use App\Models\AcademicTerm;
 use App\Models\Student;
@@ -100,7 +101,28 @@ class ThesisManagementController extends Controller
             'backLabel' => $canSeeProfile ? ($student->user?->name ?? $student->codigo) : 'Mis trabajos de grado',
             'thesis' => ThesisDetail::summary($trabajo),
             'history' => ThesisDetail::history($trabajo),
+            'canChangeStatus' => $user->can('changeStatus', $trabajo),
+            'nextStatuses' => collect($this->workflow->transitionsFor($user, $trabajo))
+                ->mapWithKeys(fn (string $estado) => [$estado => Thesis::statusBadge($estado)[0]])->all(),
+            'isFinal' => $trabajo->allowedTransitions() === [],
         ]);
+    }
+
+    /** RF-20: cambia el estado; la traza guarda el anterior, el nuevo, el autor y la fecha. */
+    public function changeStatus(ChangeThesisStatusRequest $request, Thesis $trabajo): RedirectResponse
+    {
+        $from = $trabajo->estado;
+        $to = $request->validated()['estado'];
+
+        try {
+            $this->workflow->transition($trabajo, $to, $request->user());
+        } catch (DomainException $e) {
+            return back()->withErrors(['estado' => $e->getMessage()]);
+        }
+
+        Audit::log($request, $trabajo, 'trabajo_grado_estado_cambiado', ['estado' => $from], ['estado' => $to]);
+
+        return redirect()->route('theses.manage', $trabajo)->with('status', 'Estado actualizado a «'.Thesis::statusBadge($to)[0].'».');
     }
 
     private function hasActiveThesis(Student $student): bool

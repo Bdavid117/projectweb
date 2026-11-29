@@ -31,6 +31,30 @@
             </div>
 
             <aside class="flex flex-col gap-8">
+                @if($canChangeStatus)
+                    <form method="POST" action="{{ route('theses.status', $thesis['id']) }}" class="flex flex-col gap-4 rounded-[var(--radius-xl)] border border-[var(--trz-linea)] bg-[var(--trz-superficie)] p-6">
+                        @csrf
+                        @method('PUT')
+                        <div class="flex flex-col gap-1">
+                            <h2 class="text-lg font-semibold text-[var(--trz-tinta)]">Cambiar estado</h2>
+                            <p class="text-sm leading-snug text-[var(--trz-texto-2)]">Estado actual: <span class="font-semibold text-[var(--trz-tinta)]">{{ $thesis['status'] }}</span>.</p>
+                        </div>
+                        @if($nextStatuses === [])
+                            <p class="text-[15px] leading-snug text-[var(--trz-texto-2)]">{{ $isFinal ? 'Es un estado final: el trabajo ya no cambia de estado.' : 'Desde este estado solo Coordinación puede finalizar o cancelar el trabajo.' }}</p>
+                            @error('estado')
+                                <p class="text-[13px] font-semibold text-[var(--trz-alerta)]">{{ $message }}</p>
+                            @enderror
+                        @else
+                            <x-form-field label="Nuevo estado *" name="estado" type="select">
+                                <option value="">Seleccione el nuevo estado</option>
+                                @foreach($nextStatuses as $value => $label)
+                                    <option value="{{ $value }}" @selected(old('estado') === $value)>{{ $label }}</option>
+                                @endforeach
+                            </x-form-field>
+                            <x-button variant="primary" type="submit" class="min-h-12 self-start">Guardar estado</x-button>
+                        @endif
+                    </form>
+                @endif
                 <x-section title="Traza de estados" note="Cada cambio con su fecha y su autor; los estados anteriores se conservan.">
                     @include('theses.partials.history', ['history' => $history])
                 </x-section>

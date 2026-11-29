@@ -135,6 +135,8 @@ Route::middleware('auth')->group(function () {
     // El director y el codirector ven solo el trabajo que dirigen (no la ficha, que exige el vínculo de tutoría aceptado).
     Route::get('/mis-trabajos-de-grado', [ThesisManagementController::class, 'index'])->middleware('role:profesor')->name('theses.index');
     Route::get('/trabajos-de-grado/{trabajo}', [ThesisManagementController::class, 'show'])->middleware('role:profesor,coordinacion')->name('theses.manage');
+    // RF-20: cambio de estado por Coordinación o por el director, con traza.
+    Route::put('/trabajos-de-grado/{trabajo}/estado', [ThesisManagementController::class, 'changeStatus'])->middleware('role:profesor,coordinacion')->name('theses.status');
 
     Route::get('/practicas/{practica}', [InternshipManagementController::class, 'show'])->middleware('role:profesor,coordinacion')->name('internships.manage');
     // RF-24: apreciación final del jefe o del asesor, cada una con su fecha; la registran el asesor y Coordinación.
