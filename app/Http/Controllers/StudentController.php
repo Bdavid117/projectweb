@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\AcademicTerm;
+use App\Models\Alert;
 use App\Models\Intervention;
 use App\Models\Student;
 use App\Models\Tutorship;
 use App\Models\User;
+use App\Support\AlertLabels;
 use App\Support\Input;
 use App\Support\Labels;
 use App\Support\Navigation;
@@ -98,6 +100,16 @@ class StudentController extends Controller
             'canRegisterTutorship' => $user->can('create', [Tutorship::class, $student]),
             'canRegisterIntervention' => $user->can('create', [Intervention::class, $student]),
             'canEditAdmission' => $user->role === Role::Coordinacion,
+            // Alertas tempranas del estudiante (RF-37): se atienden aquí mismo o registrando una intervención (#47).
+            'alerts' => $student->alerts()->latest('fecha_deteccion')->latest('id')->limit(10)->get()
+                ->map(fn (Alert $a) => [
+                    'id' => $a->id,
+                    'type' => AlertLabels::label($a->tipo),
+                    'detail' => $a->detalle,
+                    'date' => Labels::date($a->fecha_deteccion),
+                    'attended' => $a->atendida,
+                    'canAttend' => ! $a->atendida && $user->can('attend', $a),
+                ])->all(),
             ...StudentProfile::build($student, $user),
         ]);
     }

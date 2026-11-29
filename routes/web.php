@@ -45,6 +45,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/notificaciones', NotificationController::class)->name('notifications.index');
+    Route::post('/notificaciones/leidas', [NotificationController::class, 'markRead'])->name('notifications.read');
 
     Route::get('/panel', [PanelController::class, 'index'])->name('panel.index');
     Route::post('/alertas/{alerta}/atender', [AlertController::class, 'attend'])->name('alerts.attend');
