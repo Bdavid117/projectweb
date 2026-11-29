@@ -73,9 +73,8 @@ jobs:
     name: Auditoría de dependencias
     runs-on: ubuntu-latest
     # Informa de vulnerabilidades conocidas (#31) sin bloquear: laravel/framework 10 ya no
-    # recibe parches y sus avisos solo se cierran migrando a Laravel 12. Revise el resumen
-    # del job en cada ejecución.
-    continue-on-error: true
+    # recibe parches y sus avisos solo se cierran migrando a Laravel 12. El job queda en verde
+    # y los avisos salen como advertencia y en el resumen de la ejecución.
     steps:
       - uses: actions/checkout@v4
 
@@ -89,8 +88,19 @@ jobs:
           node-version: '22'
 
       - name: composer audit
-        run: composer audit --locked --no-interaction
+        run: |
+          if composer audit --locked --no-interaction --format=plain > audit.txt 2>&1; then
+            echo "### composer audit: sin avisos" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=composer audit::Hay avisos de seguridad en las dependencias de PHP (ver #31 y el resumen)."
+            { echo "### composer audit: avisos encontrados (#31)"; echo '```'; cat audit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: npm audit --omit=dev
-        if: ${{ !cancelled() }}
-        run: npm audit --omit=dev
+        run: |
+          if npm audit --omit=dev > npm-audit.txt 2>&1; then
+            echo "### npm audit: sin avisos" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=npm audit::Hay avisos de seguridad en las dependencias de JavaScript (ver el resumen)."
+            { echo "### npm audit: avisos encontrados"; echo '```'; cat npm-audit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
