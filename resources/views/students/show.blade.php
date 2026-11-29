@@ -1,7 +1,7 @@
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="{{ $student['name'] }} · Trayectoria Estudiantil">
     <x-page class="print:gap-6 print:px-0 print:pt-0">
         <div class="flex flex-col gap-6">
-            <x-back-link href="/estudiantes" class="print:hidden">Estudiantes</x-back-link>
+            <x-back-link :href="route('students.index', [], false)" class="print:hidden">Estudiantes</x-back-link>
 
             <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
                 <div class="flex min-w-0 items-center gap-4 sm:gap-5">
@@ -33,6 +33,44 @@
                 </div>
             </div>
         </div>
+
+        @if($alerts !== [])
+            <section id="alertas" class="flex scroll-mt-24 flex-col gap-3" aria-labelledby="h-alertas">
+                <h2 id="h-alertas" class="text-[22px] font-semibold text-[var(--trz-tinta)]">Alertas tempranas</h2>
+                <ul class="flex flex-col border-t border-[var(--trz-linea)]">
+                    @foreach($alerts as $alert)
+                        <li class="flex flex-col gap-3 border-b border-[var(--trz-linea)] py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="flex min-w-0 items-start gap-3">
+                                <span class="mt-[5px] inline-block h-3.5 w-3.5 shrink-0 rounded-full border-[3px] {{ $alert['attended'] ? 'border-[var(--trz-linea)]' : 'border-[var(--trz-alerta)]' }}" aria-hidden="true"></span>
+                                <div class="flex min-w-0 flex-col gap-0.5">
+                                    <p class="text-[15px] font-semibold text-[var(--trz-tinta)]">{{ $alert['type'] }} <span class="font-normal text-[var(--trz-texto-2)]">· {{ $alert['date'] }}</span></p>
+                                    @if($alert['detail'])
+                                        <p class="text-sm text-[var(--trz-texto-2)]">{{ $alert['detail'] }}</p>
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="flex shrink-0 flex-wrap items-center gap-2 print:hidden">
+                                @if($alert['attended'])
+                                    <x-status-badge text="Atendida" tone="success" />
+                                @else
+                                    @if($canRegisterIntervention)
+                                        <x-button variant="subtle" icon="clipboard-list" :href="route('interventions.create', ['student' => $student['id'], 'origen' => 'alerta', 'origen_id' => $alert['id']])">Registrar intervención</x-button>
+                                    @endif
+                                    @if($alert['canAttend'])
+                                        <form method="POST" action="{{ route('alerts.attend', $alert['id']) }}">
+                                            @csrf
+                                            <x-button variant="secondary" type="submit" icon="check">Marcar atendida</x-button>
+                                        </form>
+                                    @else
+                                        <x-status-badge text="Abierta" tone="danger" />
+                                    @endif
+                                @endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
 
         <div x-data="tabs(@js(array_keys($tabs)), @js($tabs))" class="flex flex-col gap-8">
             {{-- Índice de la ficha: chips que se deslizan en pantallas chicas. --}}
@@ -90,11 +128,32 @@
                         </dl>
                     </x-section>
 
+                    <x-section title="Perfil de ingreso">
+                        @if($admission)
+                            <dl class="flex flex-col border-t border-[var(--trz-linea)]">
+                                @foreach($admission as $detail)
+                                    <div class="flex items-center justify-between gap-4 border-b border-[var(--trz-linea)] py-3">
+                                        <dt class="text-sm text-[var(--trz-texto-2)]">{{ $detail['label'] }}</dt>
+                                        <dd class="text-right text-[15px] font-semibold text-[var(--trz-tinta)]">{{ $detail['value'] }}</dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                        @else
+                            <p class="border-t border-[var(--trz-linea)] pt-3 text-[15px] text-[var(--trz-texto-2)]">El estudiante aún no ha registrado su perfil de ingreso.</p>
+                        @endif
+                        @if($canEditAdmission)
+                            <div class="pt-3 print:hidden"><x-link-arrow :href="route('admission-profile.edit', $student['id'])">{{ $admission ? 'Editar perfil de ingreso' : 'Registrar perfil de ingreso' }}</x-link-arrow></div>
+                        @endif
+                    </x-section>
+
                     <div class="flex items-start gap-3.5 rounded-[var(--radius-lg)] bg-[var(--trz-brote-fondo)] p-4">
                         <x-ui-icon name="lock" class="mt-0.5 h-5 w-5 shrink-0 text-[var(--trz-brote)]" />
                         <div class="flex flex-col gap-1">
                             <p class="text-[15px] font-bold text-[var(--trz-tinta)]">Información restringida</p>
                             <p class="text-sm leading-relaxed text-[var(--trz-texto-2)]">El perfil psicosocial y de salud solo es visible para Coordinación. Cada consulta queda auditada.</p>
+                            @if($canViewHealth)
+                                <div class="pt-1 print:hidden"><x-link-arrow :href="route('health-profile.show', $student['id'])">Consultar perfil psicosocial y de salud</x-link-arrow></div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -102,7 +161,16 @@
 
             {{-- Académica --}}
             <div role="tabpanel" id="panel-academica" aria-labelledby="tab-academica" tabindex="0" x-show="active === 'academica'" x-cloak>
-                <x-section title="Historia académica por periodo" note="PAPA, promedio del periodo y avance en créditos.">
+                <x-section title="Historia académica por periodo" note="PAPA, promedio del periodo y avance en créditos. Provienen de la API institucional y no se editan en esta aplicación.">
+                    <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+                        <p class="text-sm text-[var(--trz-texto-2)]">Última sincronización: {{ $lastSync ?? 'sin sincronizar (datos de la carga inicial)' }}</p>
+                        @if($canSync)
+                            <form method="POST" action="{{ route('students.sync', $student['id']) }}">
+                                @csrf
+                                <x-button variant="secondary" type="submit" icon="refresh-cw" data-busy-label="Sincronizando…">Sincronizar con la API</x-button>
+                            </form>
+                        @endif
+                    </div>
                     @if(empty($academicRows))
                         <x-empty-state kind="historia" title="Sin historia académica registrada." />
                     @else

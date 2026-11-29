@@ -67,7 +67,7 @@
                     <x-form-field label="Codirector" name="codirector_id" type="select">
                         <option value="">Sin codirector</option>
                         @foreach($teachers as $id => $name)
-                            <option value="{{ $id }}" @selected((string) old('codirector_id', $thesis->codirector_id) === (string) $id)>{{ $name }}</option>
+                            <option value="{{ $id }}" @selected(\App\Support\Input::old('codirector_id', $thesis->codirector_id) === (string) $id)>{{ $name }}</option>
                         @endforeach
                     </x-form-field>
                     <x-button variant="primary" type="submit" class="min-h-12 w-full">Guardar cambios</x-button>

@@ -35,7 +35,9 @@ Alpine.data('theme', () => ({
 
 // Campana de notificaciones. La página ya trae el número y la lista (renderizados en el servidor), así que cargar una
 // pantalla no hace ninguna petición extra; al abrir la campana se pide una copia fresca por si pasó tiempo desde la carga.
-Alpine.data('notifications', (url, count = 0) => ({
+// Campana: al abrirla, los avisos que se ven quedan leídos en el servidor y el contador se descarta (#47). La lista
+// conserva la marca «nuevo» hasta que se vuelva a abrir, para que se note qué llegó desde la última vez.
+Alpine.data('notifications', (url, count = 0, readUrl = null) => ({
     open: false,
     count,
 
@@ -48,11 +50,22 @@ Alpine.data('notifications', (url, count = 0) => ({
         try {
             const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
             const data = await response.json();
-            this.count = data.count;
             this.$refs.list.innerHTML = data.html;
+            this.count = data.count;
+            if (readUrl && data.count > 0) await this.markRead();
         } catch {
             // Sin red: se conserva lo que la página ya trajo.
         }
+    },
+
+    async markRead() {
+        const token = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+        const response = await fetch(readUrl, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token },
+            credentials: 'same-origin',
+        });
+        if (response.ok) this.count = (await response.json()).count;
     },
 }));
 

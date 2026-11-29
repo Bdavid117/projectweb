@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\AcademicTerm;
+use App\Models\Alert;
 use App\Models\Internship;
 use App\Models\Intervention;
 use App\Models\Student;
 use App\Models\Thesis;
 use App\Models\Tutorship;
 use App\Models\User;
+use App\Support\AlertLabels;
 use App\Support\Labels;
 use App\Support\Navigation;
 use App\Support\StudentProfile;
@@ -77,6 +79,21 @@ class StudentController extends Controller
             'canRegisterIntervention' => $user->can('create', [Intervention::class, $student]),
             'canRegisterInternship' => $user->can('create', Internship::class),
             'canRegisterThesis' => $user->can('create', Thesis::class) && ! $student->theses()->where('estado', '!=', 'cancelado')->exists(),
+            'canEditAdmission' => $user->role === Role::Coordinacion,
+            'canViewHealth' => $user->can('viewHealth', $student),
+            'canSync' => $user->role === Role::Coordinacion,
+            'lastSync' => rescue(fn () => ($at = $student->academicRecords()->max('sincronizado_en'))
+                ? \Illuminate\Support\Carbon::parse($at)->format('d/m/Y H:i') : null, null, false),
+            // Alertas tempranas del estudiante (RF-37): se atienden aquí mismo o registrando una intervención (#47).
+            'alerts' => $student->alerts()->latest('fecha_deteccion')->latest('id')->limit(10)->get()
+                ->map(fn (Alert $a) => [
+                    'id' => $a->id,
+                    'type' => AlertLabels::label($a->tipo),
+                    'detail' => $a->detalle,
+                    'date' => Labels::date($a->fecha_deteccion),
+                    'attended' => $a->atendida,
+                    'canAttend' => ! $a->atendida && $user->can('attend', $a),
+                ])->all(),
             ...StudentProfile::build($student, $user),
         ]);
     }

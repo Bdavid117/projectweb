@@ -2,10 +2,15 @@
 
 use App\Http\Controllers\AcademicHistoryController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\AdmissionProfileController;
 use App\Http\Controllers\AdvisoryController;
 use App\Http\Controllers\AlertController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ExperienceController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\HealthProfileController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InternshipController;
 use App\Http\Controllers\InternshipFollowUpController;
@@ -15,9 +20,11 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\MyTutorController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PanelController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\SyncController;
 use App\Http\Controllers\ThesisController;
 use App\Http\Controllers\ThesisManagementController;
 use App\Http\Controllers\TutorRequestController;
@@ -40,12 +47,19 @@ Route::redirect('/', '/panel');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login.show');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:5,1')->name('login.store');
+
+    // Recuperación de contraseña (#46). Los nombres password.* los usa el broker de Laravel para armar el enlace.
+    Route::get('/olvide-contrasena', [PasswordResetController::class, 'request'])->name('password.request');
+    Route::post('/olvide-contrasena', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/restablecer-contrasena/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/restablecer-contrasena', [PasswordResetController::class, 'update'])->middleware('throttle:5,1')->name('password.update');
 });
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/notificaciones', NotificationController::class)->name('notifications.index');
+    Route::post('/notificaciones/leidas', [NotificationController::class, 'markRead'])->name('notifications.read');
 
     Route::get('/panel', [PanelController::class, 'index'])->name('panel.index');
     Route::post('/alertas/{alerta}/atender', [AlertController::class, 'attend'])->name('alerts.attend');
@@ -105,6 +119,15 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/perfil', [ProfileController::class, 'show'])->middleware('role:estudiante')->name('profile.show');
     Route::put('/perfil', [ProfileController::class, 'update'])->middleware('role:estudiante')->name('profile.update');
+    Route::put('/perfil/ingreso', [AdmissionProfileController::class, 'updateOwn'])->middleware('role:estudiante')->name('admission-profile.update-own');
+
+    Route::middleware('role:coordinacion')->group(function () {
+        Route::get('/estudiantes/{student}/perfil-ingreso/editar', [AdmissionProfileController::class, 'edit'])->name('admission-profile.edit');
+        Route::put('/estudiantes/{student}/perfil-ingreso', [AdmissionProfileController::class, 'update'])->name('admission-profile.update');
+        Route::get('/estudiantes/{student}/perfil-salud', [HealthProfileController::class, 'show'])->name('health-profile.show');
+        Route::get('/estudiantes/{student}/perfil-salud/editar', [HealthProfileController::class, 'edit'])->name('health-profile.edit');
+        Route::put('/estudiantes/{student}/perfil-salud', [HealthProfileController::class, 'update'])->name('health-profile.update');
+    });
     Route::get('/trabajo-de-grado', [ThesisController::class, 'show'])->middleware('role:estudiante')->name('thesis.show');
     Route::put('/trabajo-de-grado', [ThesisController::class, 'update'])->middleware('role:estudiante')->name('thesis.update');
     Route::get('/historia-academica', [AcademicHistoryController::class, 'index'])->middleware('role:estudiante')->name('academic-history.index');
@@ -158,8 +181,31 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:coordinacion')->group(function () {
         Route::redirect('/admin', '/admin/usuarios');
         Route::get('/admin/usuarios', [AdminController::class, 'users'])->name('users.index');
+        Route::get('/admin/usuarios/crear', [AdminUserController::class, 'create'])->name('users.create');
+        Route::post('/admin/usuarios', [AdminUserController::class, 'store'])->name('users.store');
+        Route::get('/admin/usuarios/{usuario}/editar', [AdminUserController::class, 'edit'])->name('users.edit');
+        Route::put('/admin/usuarios/{usuario}', [AdminUserController::class, 'update'])->name('users.update');
+
         Route::get('/admin/cargas', [AdminController::class, 'imports'])->name('cargas.index');
-        Route::get('/admin/catalogos', [AdminController::class, 'catalogs'])->name('catalogos.index');
+        Route::get('/admin/cargas/nueva', [ImportController::class, 'create'])->name('cargas.create');
+        Route::post('/admin/cargas/previsualizar', [ImportController::class, 'preview'])->middleware('throttle:20,1')->name('cargas.preview');
+        Route::post('/admin/cargas', [ImportController::class, 'store'])->name('cargas.store');
+        Route::get('/admin/cargas/plantilla/{tipo}', [ImportController::class, 'template'])->where('tipo', '[a-z]+')->name('cargas.template');
+
+        Route::get('/admin/catalogos', [CatalogController::class, 'index'])->name('catalogos.index');
+        // Catalogs::get() responde 404 a un catálogo que no existe; {registro} solo acepta números.
+        Route::get('/admin/catalogos/{catalogo}/crear', [CatalogController::class, 'create'])->name('catalogos.create');
+        Route::post('/admin/catalogos/{catalogo}', [CatalogController::class, 'store'])->name('catalogos.store');
+        Route::get('/admin/catalogos/{catalogo}/{registro}/editar', [CatalogController::class, 'edit'])->whereNumber('registro')->name('catalogos.edit');
+        Route::put('/admin/catalogos/{catalogo}/{registro}', [CatalogController::class, 'update'])->whereNumber('registro')->name('catalogos.update');
+        Route::delete('/admin/catalogos/{catalogo}/{registro}', [CatalogController::class, 'destroy'])->whereNumber('registro')->name('catalogos.destroy');
+
         Route::get('/admin/bitacora', [AdminController::class, 'audit'])->name('bitacora.index');
+
+        // Sincronización con la API institucional de historia académica (#54).
+        Route::get('/admin/sincronizaciones', [SyncController::class, 'index'])->name('sincronizaciones.index');
+        Route::post('/admin/sincronizaciones', [SyncController::class, 'run'])->middleware('throttle:6,1')->name('sincronizaciones.run');
+        Route::post('/admin/sincronizaciones/{log}/reintentar', [SyncController::class, 'retry'])->middleware('throttle:6,1')->name('sincronizaciones.retry');
+        Route::post('/estudiantes/{student}/sincronizar', [SyncController::class, 'student'])->middleware('throttle:12,1')->name('students.sync');
     });
 });

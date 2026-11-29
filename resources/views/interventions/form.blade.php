@@ -5,7 +5,7 @@
         <div class="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_420px]">
             <form method="POST" action="{{ route('interventions.store', $student['id']) }}" class="flex flex-col gap-6">
                 @csrf
-                <input type="hidden" name="origen_id" value="{{ old('origen_id', $prefill['origen_id']) }}" />
+                <input type="hidden" name="origen_id" value="{{ \App\Support\Input::old('origen_id', $prefill['origen_id']) }}" />
 
                 <div class="flex items-center gap-4 border-b border-[var(--trz-linea)] pb-5">
                     <span class="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-[var(--trz-hilo-fondo)] text-base font-bold text-[var(--trz-hilo-texto)]" aria-hidden="true">{{ $student['initials'] }}</span>
