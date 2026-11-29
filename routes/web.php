@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdvisoryController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\ExperienceController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InternshipController;
 use App\Http\Controllers\InterventionController;
@@ -48,6 +49,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:profesor,coordinacion')->group(function () {
         Route::get('/estudiantes', [StudentController::class, 'index'])->name('students.index');
+        Route::get('/estudiantes/exportar', [ExportController::class, 'students'])->name('students.export');
         Route::get('/estudiantes/{student}', [StudentController::class, 'show'])->name('students.show');
     });
 
