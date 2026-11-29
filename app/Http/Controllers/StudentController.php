@@ -97,6 +97,7 @@ class StudentController extends Controller
             'navGroups' => Navigation::forRole($user->role, 'estudiantes'),
             'canRegisterTutorship' => $user->can('create', [Tutorship::class, $student]),
             'canRegisterIntervention' => $user->can('create', [Intervention::class, $student]),
+            'canEditAdmission' => $user->role === Role::Coordinacion,
             ...StudentProfile::build($student, $user),
         ]);
     }

@@ -9,6 +9,8 @@ class AdmissionProfile extends Model
 {
     protected $fillable = ['student_id', 'school_id', 'puntaje_saber11', 'puntaje_admision', 'hobby_formal'];
 
+    protected $casts = ['puntaje_saber11' => 'decimal:2', 'puntaje_admision' => 'decimal:2'];
+
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);

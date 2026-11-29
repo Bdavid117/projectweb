@@ -89,6 +89,24 @@
                         </dl>
                     </x-section>
 
+                    <x-section title="Perfil de ingreso">
+                        @if($admission)
+                            <dl class="flex flex-col border-t border-[var(--trz-linea)]">
+                                @foreach($admission as $detail)
+                                    <div class="flex items-center justify-between gap-4 border-b border-[var(--trz-linea)] py-3">
+                                        <dt class="text-sm text-[var(--trz-texto-2)]">{{ $detail['label'] }}</dt>
+                                        <dd class="text-right text-[15px] font-semibold text-[var(--trz-tinta)]">{{ $detail['value'] }}</dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                        @else
+                            <p class="border-t border-[var(--trz-linea)] pt-3 text-[15px] text-[var(--trz-texto-2)]">El estudiante aún no ha registrado su perfil de ingreso.</p>
+                        @endif
+                        @if($canEditAdmission)
+                            <div class="pt-3 print:hidden"><x-link-arrow :href="route('admission-profile.edit', $student['id'])">{{ $admission ? 'Editar perfil de ingreso' : 'Registrar perfil de ingreso' }}</x-link-arrow></div>
+                        @endif
+                    </x-section>
+
                     <div class="flex items-start gap-3.5 rounded-[var(--radius-lg)] bg-[var(--trz-brote-fondo)] p-4">
                         <x-ui-icon name="lock" class="mt-0.5 h-5 w-5 shrink-0 text-[var(--trz-brote)]" />
                         <div class="flex flex-col gap-1">

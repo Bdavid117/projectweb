@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicHistoryController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\AdmissionProfileController;
 use App\Http\Controllers\AdvisoryController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\CatalogController;
@@ -101,6 +102,12 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/perfil', [ProfileController::class, 'show'])->middleware('role:estudiante')->name('profile.show');
     Route::put('/perfil', [ProfileController::class, 'update'])->middleware('role:estudiante')->name('profile.update');
+    Route::put('/perfil/ingreso', [AdmissionProfileController::class, 'updateOwn'])->middleware('role:estudiante')->name('admission-profile.update-own');
+
+    Route::middleware('role:coordinacion')->group(function () {
+        Route::get('/estudiantes/{student}/perfil-ingreso/editar', [AdmissionProfileController::class, 'edit'])->name('admission-profile.edit');
+        Route::put('/estudiantes/{student}/perfil-ingreso', [AdmissionProfileController::class, 'update'])->name('admission-profile.update');
+    });
     Route::get('/trabajo-de-grado', [ThesisController::class, 'show'])->middleware('role:estudiante')->name('thesis.show');
     Route::put('/trabajo-de-grado', [ThesisController::class, 'update'])->middleware('role:estudiante')->name('thesis.update');
     Route::get('/historia-academica', [AcademicHistoryController::class, 'index'])->middleware('role:estudiante')->name('academic-history.index');

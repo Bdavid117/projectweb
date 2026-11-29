@@ -44,6 +44,26 @@ class StudentProfile
         ];
     }
 
+    /** Perfil de ingreso (RF-09, RF-11) para la ficha; null si el estudiante aún no lo registra. */
+    public static function admission(Student $student): ?array
+    {
+        $profile = $student->admissionProfile()->with('school')->first();
+
+        if (! $profile) {
+            return null;
+        }
+
+        $school = $profile->school;
+
+        return [
+            ['label' => 'Colegio', 'value' => $school?->nombre ?? '—'],
+            ['label' => 'Carácter', 'value' => $school ? (Catalogs::CARACTER[$school->caracter] ?? ucfirst($school->caracter)) : '—'],
+            ['label' => 'Puntaje Saber 11', 'value' => $profile->puntaje_saber11 !== null ? Labels::decimal($profile->puntaje_saber11) : '—'],
+            ['label' => 'Puntaje de admisión', 'value' => $profile->puntaje_admision !== null ? Labels::decimal($profile->puntaje_admision) : '—'],
+            ['label' => 'Hobby formal', 'value' => $profile->hobby_formal ?: '—'],
+        ];
+    }
+
     public static function build(Student $student, ?User $viewer = null): array
     {
         $records = self::records($student);
@@ -76,6 +96,7 @@ class StudentProfile
                 'credits' => $r->creditos_cursados !== null ? $r->creditos_cursados.' de '.config('program.total_credits') : '—',
                 'advance' => (int) round((float) $r->porcentaje_avance),
             ])->all(),
+            'admission' => self::admission($student),
             'timeline' => self::timeline($student),
             'theses' => self::theses($student),
             'internships' => self::internships($student),
