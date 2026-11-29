@@ -10,7 +10,12 @@ class AcademicRecord extends Model
 {
     protected $fillable = ['student_id', 'term_id', 'papa', 'promedio_periodo', 'cupo_creditos', 'creditos_cursados', 'porcentaje_avance', 'numero_matricula', 'sincronizado_en'];
 
-    protected $casts = ['sincronizado_en' => 'datetime'];
+    protected $casts = [
+        'papa' => 'decimal:2',
+        'promedio_periodo' => 'decimal:2',
+        'porcentaje_avance' => 'decimal:2',
+        'sincronizado_en' => 'datetime',
+    ];
 
     public function student(): BelongsTo
     {

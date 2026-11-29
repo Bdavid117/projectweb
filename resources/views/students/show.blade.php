@@ -157,7 +157,16 @@
 
             {{-- Académica --}}
             <div role="tabpanel" id="panel-academica" aria-labelledby="tab-academica" tabindex="0" x-show="active === 'academica'" x-cloak>
-                <x-section title="Historia académica por periodo" note="PAPA, promedio del periodo y avance en créditos.">
+                <x-section title="Historia académica por periodo" note="PAPA, promedio del periodo y avance en créditos. Provienen de la API institucional y no se editan en esta aplicación.">
+                    <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+                        <p class="text-sm text-[var(--trz-texto-2)]">Última sincronización: {{ $lastSync ?? 'sin sincronizar (datos de la carga inicial)' }}</p>
+                        @if($canSync)
+                            <form method="POST" action="{{ route('students.sync', $student['id']) }}">
+                                @csrf
+                                <x-button variant="secondary" type="submit" icon="refresh-cw" data-busy-label="Sincronizando…">Sincronizar con la API</x-button>
+                            </form>
+                        @endif
+                    </div>
                     @if(empty($academicRows))
                         <x-empty-state kind="historia" title="Sin historia académica registrada." />
                     @else

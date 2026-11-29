@@ -100,6 +100,9 @@ class StudentController extends Controller
             'canRegisterTutorship' => $user->can('create', [Tutorship::class, $student]),
             'canRegisterIntervention' => $user->can('create', [Intervention::class, $student]),
             'canEditAdmission' => $user->role === Role::Coordinacion,
+            'canSync' => $user->role === Role::Coordinacion,
+            'lastSync' => rescue(fn () => ($at = $student->academicRecords()->max('sincronizado_en'))
+                ? \Illuminate\Support\Carbon::parse($at)->format('d/m/Y H:i') : null, null, false),
             // Alertas tempranas del estudiante (RF-37): se atienden aquí mismo o registrando una intervención (#47).
             'alerts' => $student->alerts()->latest('fecha_deteccion')->latest('id')->limit(10)->get()
                 ->map(fn (Alert $a) => [

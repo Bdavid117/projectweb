@@ -50,6 +50,7 @@ return [
         'plane',
         'plus',
         'printer',
+        'refresh-cw',
         'rotate-ccw',
         'scan',
         'scroll-text',

@@ -19,6 +19,7 @@ use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\SyncController;
 use App\Http\Controllers\ThesisController;
 use App\Http\Controllers\TutorRequestController;
 use App\Http\Controllers\TutorshipController;
@@ -155,5 +156,11 @@ Route::middleware('auth')->group(function () {
         Route::delete('/admin/catalogos/{catalogo}/{registro}', [CatalogController::class, 'destroy'])->whereNumber('registro')->name('catalogos.destroy');
 
         Route::get('/admin/bitacora', [AdminController::class, 'audit'])->name('bitacora.index');
+
+        // Sincronización con la API institucional de historia académica (#54).
+        Route::get('/admin/sincronizaciones', [SyncController::class, 'index'])->name('sincronizaciones.index');
+        Route::post('/admin/sincronizaciones', [SyncController::class, 'run'])->middleware('throttle:6,1')->name('sincronizaciones.run');
+        Route::post('/admin/sincronizaciones/{log}/reintentar', [SyncController::class, 'retry'])->middleware('throttle:6,1')->name('sincronizaciones.retry');
+        Route::post('/estudiantes/{student}/sincronizar', [SyncController::class, 'student'])->middleware('throttle:12,1')->name('students.sync');
     });
 });

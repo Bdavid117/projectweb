@@ -11,7 +11,7 @@
 
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="Mi historia académica · Trayectoria Estudiantil">
     <x-page>
-        <x-page-header title="Mi historia académica" subtitle="Registros académicos por periodo." />
+        <x-page-header title="Mi historia académica" subtitle="Registros académicos por periodo. Provienen del sistema institucional de la universidad, por eso no se modifican aquí; si encuentra un error, repórtelo a Coordinación." />
 
         @if($count > 0)
             <x-frase>{{ $sentence }}</x-frase>

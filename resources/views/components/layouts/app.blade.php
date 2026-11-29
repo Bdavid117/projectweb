@@ -16,6 +16,11 @@
                 <x-flash :message="session('status')" />
             </div>
         @endif
+        @if(session('sync_error'))
+            <div class="mx-auto w-full max-w-[var(--content-max-width)] px-[18px] pt-6 sm:px-8 xl:px-16">
+                <x-flash tone="danger" :message="session('sync_error')" />
+            </div>
+        @endif
         {{ $slot }}
     </main>
 

@@ -12,6 +12,9 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
+        // RF-13: la historia académica se trae de la API institucional cada madrugada, antes de evaluar las alertas.
+        $schedule->command('historia:sincronizar')->dailyAt('05:30')->withoutOverlapping();
+
         // RF-37: las reglas de alertas tempranas se evalúan cada día antes de que empiece la jornada.
         $schedule->command('alertas:evaluar')->dailyAt('06:00')->withoutOverlapping();
 

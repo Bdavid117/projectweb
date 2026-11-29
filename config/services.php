@@ -31,4 +31,14 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // API institucional de historia académica (RF-13, RF-17 · #54). Solo lectura: la aplicación nunca escribe en ella.
+    // Con HISTORIA_API_SIMULADA=true responde un simulador local (sin red) con los datos ya guardados, para desarrollo y demostración.
+    'historia_academica' => [
+        'url' => env('HISTORIA_API_URL'),
+        'token' => env('HISTORIA_API_TOKEN'),
+        'timeout' => (int) env('HISTORIA_API_TIMEOUT', 10),
+        'reintentos' => (int) env('HISTORIA_API_REINTENTOS', 2),
+        'simulada' => (bool) env('HISTORIA_API_SIMULADA', false),
+    ],
+
 ];
