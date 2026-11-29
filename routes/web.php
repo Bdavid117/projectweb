@@ -132,6 +132,10 @@ Route::middleware('auth')->group(function () {
 
     // El asesor ve solo la práctica que asesora (no la ficha, que exige el vínculo de tutoría aceptado); Coordinación ve todas.
     Route::get('/mis-practicas', [InternshipManagementController::class, 'index'])->middleware('role:profesor')->name('internships.index');
+    // El director y el codirector ven solo el trabajo que dirigen (no la ficha, que exige el vínculo de tutoría aceptado).
+    Route::get('/mis-trabajos-de-grado', [ThesisManagementController::class, 'index'])->middleware('role:profesor')->name('theses.index');
+    Route::get('/trabajos-de-grado/{trabajo}', [ThesisManagementController::class, 'show'])->middleware('role:profesor,coordinacion')->name('theses.manage');
+
     Route::get('/practicas/{practica}', [InternshipManagementController::class, 'show'])->middleware('role:profesor,coordinacion')->name('internships.manage');
     // RF-24: apreciación final del jefe o del asesor, cada una con su fecha; la registran el asesor y Coordinación.
     Route::put('/practicas/{practica}/apreciaciones/{tipo}', [InternshipManagementController::class, 'appraise'])

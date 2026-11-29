@@ -64,6 +64,7 @@ class Navigation
                 ['key' => 'mis-asesorias', 'icon' => 'users', 'label' => 'Mis asesorías', 'href' => '/mis-asesorias'],
                 ['key' => 'solicitar-tutoria', 'icon' => 'user-plus', 'label' => 'Solicitar tutoría', 'href' => '/tutoria/solicitudes'],
                 ['key' => 'mis-practicas', 'icon' => 'briefcase', 'label' => 'Mis prácticas', 'href' => '/mis-practicas'],
+                ['key' => 'mis-trabajos-grado', 'icon' => 'graduation-cap', 'label' => 'Mis trabajos de grado', 'href' => '/mis-trabajos-de-grado'],
             ], $active, tab: true),
         ];
     }
