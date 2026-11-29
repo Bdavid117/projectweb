@@ -187,4 +187,33 @@ class InterventionTest extends TestCase
         $this->put('/intervenciones/'.$intervention->id.'/cierre', ['resultado' => 'Resultado del acompañamiento registrado.']);
         $this->assertSame(1, AuditLog::where('accion', 'intervencion_cerrada')->count());
     }
+
+    public function test_the_request_detail_links_to_register_an_intervention_from_it(): void
+    {
+        $solicitud = $this->juan->requests()->firstOrFail();
+
+        $link = route('interventions.create', ['student' => $this->juan->id, 'origen' => 'solicitud', 'origen_id' => $solicitud->id]);
+
+        // Coordinación ve el enlace con el origen prefijado…
+        $this->signInSeeded(Role::Coordinacion);
+        $this->get('/solicitudes/'.$solicitud->id)->assertOk()->assertSee(e($link), false);
+
+        // …y el formulario reconoce ese origen.
+        $this->get($link)->assertOk()->assertSee('Enlazada con su origen')->assertSee('Solicitud:');
+
+        // El estudiante, en su propia solicitud, no lo ve.
+        $this->signInSeeded(Role::Estudiante);
+        $this->get('/solicitudes/'.$solicitud->id)->assertOk()->assertDontSee(e($link), false);
+    }
+
+    public function test_a_tutorship_in_the_file_links_to_register_an_intervention_from_it(): void
+    {
+        $tutoria = $this->juan->tutorships()->firstOrFail();
+        $link = route('interventions.create', ['student' => $this->juan->id, 'origen' => 'tutoria', 'origen_id' => $tutoria->id]);
+
+        $this->signInSeeded(Role::Coordinacion);
+        $this->get('/estudiantes/'.$this->juan->id)->assertOk()->assertSee(e($link), false);
+
+        $this->get($link)->assertOk()->assertSee('Enlazada con su origen')->assertSee('Tutoría del');
+    }
 }
