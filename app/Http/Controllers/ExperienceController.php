@@ -8,6 +8,7 @@ use App\Models\Experience;
 use App\Models\ExperienceType;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\Audit;
 use App\Support\ExperienceFields;
 use App\Support\Input;
 use App\Support\Labels;
@@ -68,7 +69,8 @@ class ExperienceController extends Controller
 
     public function store(StoreExperienceRequest $request): RedirectResponse
     {
-        $request->user()->student->experiences()->create($request->validated());
+        $experience = $request->user()->student->experiences()->create($request->validated());
+        Audit::log($request, $experience, 'experiencia.registrada', [], $request->validated());
 
         return redirect()->route('experiencias.index')->with('status', 'Experiencia registrada. Quedó pendiente de validación.');
     }
@@ -83,14 +85,15 @@ class ExperienceController extends Controller
     public function update(StoreExperienceRequest $request, Experience $experiencia): RedirectResponse
     {
         // Al corregir una experiencia rechazada vuelve a quedar pendiente de validación.
-        $experiencia->update($request->validated() + ['motivo_rechazo' => null, 'rechazada_por' => null]);
+        Audit::update($request, $experiencia, $request->validated() + ['motivo_rechazo' => null, 'rechazada_por' => null], 'experiencia.actualizada');
 
         return redirect()->route('experiencias.index')->with('status', 'Experiencia actualizada correctamente.');
     }
 
-    public function destroy(Experience $experiencia): RedirectResponse
+    public function destroy(Request $request, Experience $experiencia): RedirectResponse
     {
         $this->authorize('delete', $experiencia);
+        Audit::log($request, $experiencia, 'experiencia.eliminada', $experiencia->only(['student_id', 'experience_type_id', 'nombre']));
         $experiencia->delete();
 
         return redirect()->route('experiencias.index')->with('status', 'Experiencia eliminada.');
@@ -99,7 +102,7 @@ class ExperienceController extends Controller
     public function validateExperience(Request $request, Experience $experiencia): RedirectResponse
     {
         $this->authorize('validate', $experiencia);
-        $experiencia->update(['validada' => true, 'validada_por' => $request->user()->id]);
+        Audit::update($request, $experiencia, ['validada' => true, 'validada_por' => $request->user()->id], 'experiencia.validada');
 
         return redirect()->route('experiencias.index')->with('status', 'Experiencia validada.');
     }
@@ -111,7 +114,7 @@ class ExperienceController extends Controller
             ['motivo' => ['required', 'string', 'max:1000']],
             ['motivo.required' => 'Indique el motivo del rechazo.', 'motivo.max' => 'El motivo no puede superar los :max caracteres.'],
         );
-        $experiencia->update(['motivo_rechazo' => $data['motivo'], 'rechazada_por' => $request->user()->id]);
+        Audit::update($request, $experiencia, ['motivo_rechazo' => $data['motivo'], 'rechazada_por' => $request->user()->id], 'experiencia.rechazada');
 
         return redirect()->route('experiencias.index')->with('status', 'Experiencia rechazada. El estudiante verá el motivo.');
     }
