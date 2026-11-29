@@ -60,7 +60,11 @@ class HealthProfileController extends Controller
         DB::transaction(function () use ($request, $student, $data) {
             $profile = HealthProfile::firstOrNew(['student_id' => $student->id]);
             $profile->fill($data);
-            $changed = array_keys($profile->getDirty());
+            // En un perfil nuevo, los campos vacíos no son un cambio; student_id no es parte del contenido.
+            $changed = array_keys(array_filter(
+                array_intersect_key($profile->getDirty(), array_flip(UpdateHealthProfileRequest::FIELDS)),
+                fn ($value) => $profile->exists || $value !== null,
+            ));
 
             if ($changed === []) {
                 return;
