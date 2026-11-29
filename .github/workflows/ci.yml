@@ -92,4 +92,5 @@ jobs:
         run: composer audit --locked --no-interaction
 
       - name: npm audit --omit=dev
+        if: ${{ !cancelled() }}
         run: npm audit --omit=dev
