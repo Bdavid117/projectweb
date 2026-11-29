@@ -49,6 +49,7 @@ class StudentProfile
         $records = self::records($student);
         $latest = $records->last();
         $seesTutorships = in_array($viewer?->role, [Role::Profesor, Role::Coordinacion], true);
+        $canRegisterIntervention = $viewer && $viewer->can('create', [Intervention::class, $student]);
         $previous = $records->count() > 1 ? $records[$records->count() - 2] : null;
 
         // Orden de la issue: General, Académica, Experiencias, Trabajo de grado, Práctica, [Solicitudes], [Tutorías].
@@ -95,6 +96,9 @@ class StudentProfile
                 'reason' => $t->motivo,
                 'note' => (string) $t->observaciones,
                 'editUrl' => $viewer && $viewer->can('update', $t) ? route('tutorships.edit', $t) : null,
+                'interventionUrl' => $canRegisterIntervention
+                    ? route('interventions.create', ['student' => $student->id, 'origen' => 'tutoria', 'origen_id' => $t->id])
+                    : null,
             ])->all(),
             'interventions' => ! $seesTutorships ? [] : $student->interventions()->with('responsable')->latest('fecha')->latest('id')->get()->map(fn (Intervention $i) => [
                 'origen' => $i->origenLabel(),

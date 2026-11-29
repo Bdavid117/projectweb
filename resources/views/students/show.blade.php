@@ -238,9 +238,14 @@
                                 <p class="text-base font-semibold text-[var(--trz-tinta)]">{{ $tutorial['reason'] }}</p>
                                 <p class="text-sm text-[var(--trz-texto-2)]">{{ $tutorial['date'] }}@if($tutorial['note']) · {{ $tutorial['note'] }}@endif</p>
                             </div>
-                            @if($tutorial['editUrl'])
-                                <x-link-arrow :href="$tutorial['editUrl']" icon="pencil" class="shrink-0 print:hidden">Editar</x-link-arrow>
-                            @endif
+                            <div class="flex shrink-0 items-center gap-4 print:hidden">
+                                @if($tutorial['interventionUrl'])
+                                    <x-link-arrow :href="$tutorial['interventionUrl']" icon="clipboard-list">Intervención</x-link-arrow>
+                                @endif
+                                @if($tutorial['editUrl'])
+                                    <x-link-arrow :href="$tutorial['editUrl']" icon="pencil">Editar</x-link-arrow>
+                                @endif
+                            </div>
                         </li>
                         @if($loop->last)</ul>@endif
                     @empty
