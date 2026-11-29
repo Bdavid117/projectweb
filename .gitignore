@@ -28,3 +28,10 @@ vite.log
 /mokup
 /.playwright-mcp
 /.superpowers
+
+# Resultados de Playwright (npm run test:e2e)
+/test-results
+/playwright-report
+/blob-report
+/playwright/.cache
+/playwright/.auth
