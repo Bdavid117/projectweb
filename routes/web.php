@@ -23,6 +23,7 @@ use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\SyncController;
 use App\Http\Controllers\ThesisController;
 use App\Http\Controllers\ThesisManagementController;
 use App\Http\Controllers\TutorRequestController;
@@ -185,6 +186,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/admin/usuarios/{usuario}/editar', [UserAdminController::class, 'edit'])->name('users.edit');
         Route::put('/admin/usuarios/{usuario}', [UserAdminController::class, 'update'])->name('users.update');
         Route::get('/admin/cargas', [AdminController::class, 'imports'])->name('cargas.index');
+        // RF-13 y RF-17: sincronización con la API institucional, su registro y el reintento de las fallidas.
+        Route::get('/admin/sincronizaciones', [SyncController::class, 'index'])->name('sync.index');
+        Route::post('/admin/sincronizaciones', [SyncController::class, 'run'])->name('sync.run');
+        Route::post('/admin/sincronizaciones/{sincronizacion}/reintentar', [SyncController::class, 'retry'])->name('sync.retry');
         // RF-05 y RF-12: cargas masivas desde Excel, con su plantilla y el detalle de cada lote.
         Route::post('/admin/cargas', [ImportController::class, 'store'])->name('cargas.store');
         Route::get('/admin/cargas/plantilla/{tipo}', [ImportController::class, 'template'])->name('cargas.template');
