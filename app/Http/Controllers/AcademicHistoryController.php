@@ -31,7 +31,7 @@ class AcademicHistoryController extends Controller
             'records' => $records,
             'papaSeries' => $chronological->map(fn (AcademicRecord $r) => [
                 'period' => $r->term->codigo,
-                'label' => Labels::decimal($r->papa),
+                'label' => Labels::papa($r->papa),
                 'height' => (int) round((float) $r->papa / 5 * $maxHeight),
             ])->all(),
             'creditSeries' => $chronological->map(fn (AcademicRecord $r) => [

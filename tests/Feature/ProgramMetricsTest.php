@@ -135,10 +135,10 @@ class ProgramMetricsTest extends TestCase
         $this->assertSame('Ruiz Salazar, Andrés', $ruiz['name']);
         $this->assertSame('2019-2', $ruiz['cohort']);
         $this->assertSame(88, $ruiz['pct']);
-        $this->assertSame('3,2', $ruiz['papa'], 'Decimales con coma, como en el resto de la interfaz.');
+        $this->assertSame('3,20', $ruiz['papa'], 'Decimales con coma y dos cifras (el PAPA de un estudiante), como en el resto de la interfaz.');
         $this->assertFalse($ruiz['papaLow'], 'El umbral es 3,0: un 3,2 no es bajo.');
         $cardona = $dots->firstWhere('code', '2021098');
-        $this->assertSame('2,9', $cardona['papa']);
+        $this->assertSame('2,90', $cardona['papa']);
         $this->assertTrue($cardona['papaLow']);
         $this->assertContains('en-riesgo', $cardona['tags']);
         $this->assertSame('Activo', $ruiz['stateLabel']);

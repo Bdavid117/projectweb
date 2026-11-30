@@ -48,4 +48,24 @@ class LabelsTest extends TestCase
         $this->assertSame('En revisión', Labels::stateLabel('en_revision'));
         $this->assertSame('Con decisión', Labels::stateLabel('con_decision'));
     }
+
+    public function test_papa_keeps_the_two_decimals_the_institution_gives(): void
+    {
+        $this->assertSame('4,95', Labels::papa('4.95'), 'Con un decimal se veía «5,0»: un PAPA imposible.');
+        $this->assertSame('2,96', Labels::papa(2.96), 'Con un decimal se veía «3,0» aunque está bajo el umbral de 3,00.');
+        $this->assertSame('3,00', Labels::papa('3'));
+        $this->assertSame('3,10', Labels::papa('3.1'));
+        $this->assertSame('—', Labels::papa(null));
+        $this->assertSame('3,7', Labels::decimal(3.7), 'Los promedios de una cohorte siguen con un decimal.');
+    }
+
+    public function test_decimal_input_uses_a_comma_and_drops_trailing_zeros(): void
+    {
+        $this->assertSame('78,4', Labels::decimalInput('78.40'));
+        $this->assertSame('340,5', Labels::decimalInput(340.5));
+        $this->assertSame('300', Labels::decimalInput('300.00'));
+        $this->assertSame('0', Labels::decimalInput('0.00'));
+        $this->assertSame('', Labels::decimalInput(null));
+        $this->assertSame('', Labels::decimalInput(''));
+    }
 }

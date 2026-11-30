@@ -36,10 +36,10 @@ class AlertRules
             $papa = (float) $record->papa;
 
             if ($rules->has('papa_bajo') && $papa < (float) config('program.papa_alert')) {
-                $found->push([$record->student, 'papa_bajo', 'PAPA de '.Labels::decimal($papa).', por debajo del mínimo de '.Labels::decimal(config('program.papa_alert')).'.']);
+                $found->push([$record->student, 'papa_bajo', 'PAPA de '.Labels::papa($papa).', por debajo del mínimo de '.Labels::papa(config('program.papa_alert')).'.']);
             }
             if ($rules->has('caida_papa') && $before && $papa <= (float) $before->papa - (float) $rules['caida_papa']['decimas'] + 1e-9) {
-                $found->push([$record->student, 'caida_papa', 'El PAPA cayó de '.Labels::decimal($before->papa).' a '.Labels::decimal($papa).' frente al periodo anterior ('.$before->term->codigo.').']);
+                $found->push([$record->student, 'caida_papa', 'El PAPA cayó de '.Labels::papa($before->papa).' a '.Labels::papa($papa).' frente al periodo anterior ('.$before->term->codigo.').']);
             }
             if ($rules->has('matricula_sin_avance') && $before && (int) $record->creditos_cursados <= (int) $before->creditos_cursados) {
                 $found->push([$record->student, 'matricula_sin_avance', 'Sin créditos nuevos frente al periodo anterior ('.$before->term->codigo.'): '.$record->creditos_cursados.' cursados.']);

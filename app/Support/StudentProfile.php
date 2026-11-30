@@ -43,7 +43,7 @@ class StudentProfile
             'cohort' => 'Cohorte '.$student->cohorte,
             'enrollment' => $latest?->numero_matricula ? $latest->numero_matricula.'.ª matrícula' : 'Sin matrícula registrada',
             'tutor' => $tutor ? 'Tutor asignado: '.$tutor->name : 'Sin tutor asignado',
-            'papa' => $latest ? Labels::decimal($latest->papa) : '—',
+            'papa' => $latest ? Labels::papa($latest->papa) : '—',
         ];
     }
 
@@ -75,8 +75,8 @@ class StudentProfile
             'notebook' => self::notebook($student, $records, $seesTutorships),
             'academicRows' => $records->reverse()->values()->map(fn (AcademicRecord $r) => [
                 'period' => $r->term->codigo,
-                'papa' => Labels::decimal($r->papa),
-                'average' => $r->promedio_periodo !== null ? Labels::decimal($r->promedio_periodo) : '—',
+                'papa' => Labels::papa($r->papa),
+                'average' => $r->promedio_periodo !== null ? Labels::papa($r->promedio_periodo) : '—',
                 'credits' => $r->creditos_cursados !== null ? $r->creditos_cursados.' de '.config('program.total_credits') : '—',
                 'advance' => (int) round((float) $r->porcentaje_avance),
             ])->all(),
@@ -92,8 +92,8 @@ class StudentProfile
                 'details' => [
                     ['label' => 'Créditos cursados', 'value' => $latest ? $latest->creditos_cursados.' de '.config('program.total_credits') : '—'],
                     ['label' => 'Cupo del periodo', 'value' => $latest?->cupo_creditos ? $latest->cupo_creditos.' créditos' : '—'],
-                    ['label' => 'PAPA actual', 'value' => $latest ? Labels::decimal($latest->papa) : '—'],
-                    ['label' => 'Promedio anterior', 'value' => $previous ? Labels::decimal($previous->papa) : '—'],
+                    ['label' => 'PAPA actual', 'value' => $latest ? Labels::papa($latest->papa) : '—'],
+                    ['label' => 'Promedio anterior', 'value' => $previous ? Labels::papa($previous->papa) : '—'],
                 ],
             ],
             'showTutorials' => $seesTutorships,
@@ -174,7 +174,7 @@ class StudentProfile
             'period' => $r->term->codigo,
             'at' => $r->term->fecha_fin ?? $r->term->fecha_inicio,
             'kind' => 'academico',
-            'text' => 'PAPA '.Labels::decimal($r->papa).($r->promedio_periodo !== null ? ' · promedio del periodo '.Labels::decimal($r->promedio_periodo) : ''),
+            'text' => 'PAPA '.Labels::papa($r->papa).($r->promedio_periodo !== null ? ' · promedio del periodo '.Labels::papa($r->promedio_periodo) : ''),
         ]);
 
         foreach ($student->experiences()->get() as $experience) {
