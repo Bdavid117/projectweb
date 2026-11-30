@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\Role;
+use App\Models\Experience;
 use App\Models\ExperienceType;
 use App\Support\ExperienceFields;
 use Illuminate\Foundation\Http\FormRequest;
@@ -16,7 +17,7 @@ class StoreExperienceRequest extends FormRequest
 
         return $experience
             ? $this->user()->can('update', $experience)
-            : $this->user()->can('create', \App\Models\Experience::class);
+            : $this->user()->can('create', Experience::class);
     }
 
     public function rules(): array
