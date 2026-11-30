@@ -4,6 +4,7 @@ namespace Tests;
 
 use App\Enums\Role;
 use App\Models\User;
+use Illuminate\Contracts\Auth\Authenticatable as UserContract;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Response;
 use Illuminate\Testing\TestResponse;
@@ -22,6 +23,17 @@ abstract class TestCase extends BaseTestCase
      * GET de una pantalla, pero solo con el contenido de <main>. La barra superior también nombra estudiantes (la campana
      * trae sus avisos en la página), así que un `assertDontSee` sobre un nombre debe mirar solo el cuerpo de la pantalla.
      */
+    /**
+     * Cada identidad empieza con su propia sesión, como en el navegador. Con `auth.session` (una sesión deja de valer si cambia la contraseña de
+     * la cuenta), pasar de un usuario a otro dentro de la MISMA sesión de prueba se vería como «otra contraseña» y cerraría la sesión.
+     */
+    public function actingAs(UserContract $user, $guard = null)
+    {
+        $this->flushSession();
+
+        return parent::actingAs($user, $guard);
+    }
+
     protected function main(string $uri): TestResponse
     {
         $response = $this->get($uri)->assertOk();

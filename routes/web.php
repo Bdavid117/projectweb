@@ -55,7 +55,8 @@ Route::middleware('guest')->group(function () {
     Route::post('/restablecer-contrasena', [PasswordRecoveryController::class, 'reset'])->middleware('throttle:5,1,recuperacion')->name('password.update');
 });
 
-Route::middleware(['auth', 'active'])->group(function () {
+// `auth.session`: una sesión abierta deja de valer cuando cambia la contraseña de la cuenta (recuperación o restablecida por Coordinación).
+Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/notificaciones', NotificationController::class)->name('notifications.index');

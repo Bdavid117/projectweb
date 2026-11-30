@@ -21,4 +21,17 @@ class ResetPasswordNotification extends ResetPassword
             ->line('Si usted no lo pidió, ignore este mensaje: su contraseña no cambiará.')
             ->salutation('Coordinación académica');
     }
+
+    /**
+     * El enlace con el token se arma SIEMPRE desde `APP_URL`. El generador de URL de Laravel usaría el host de la petición, y ese lo controla
+     * quien la envía (cabecera `Host` o `X-Forwarded-Host`): con un `Host` falso el correo, auténtico y con un token válido, apuntaría al
+     * servidor del atacante, que leería el token cuando la víctima pulse el botón.
+     */
+    protected function resetUrl($notifiable): string
+    {
+        return rtrim((string) config('app.url'), '/').route('password.reset', [
+            'token' => $this->token,
+            'email' => $notifiable->getEmailForPasswordReset(),
+        ], false);
+    }
 }

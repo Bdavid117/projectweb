@@ -59,7 +59,23 @@ class User extends Authenticatable
     /** RF-04: el correo de recuperación va en español (ver ResetPasswordNotification). */
     public function sendPasswordResetNotification($token): void
     {
-        $this->notify(new ResetPasswordNotification($token));
+        // Después de responder: lo que tarda el servidor de correo (variable) no debe delatar qué cuentas existen. Si falla, se registra.
+        $sent = false;
+
+        app()->terminating(function () use ($token, &$sent) {
+            // Una vez: el callback sigue registrado si la misma instancia de la aplicación atiende más peticiones (pruebas, Octane).
+            if ($sent) {
+                return;
+            }
+
+            $sent = true;
+
+            try {
+                $this->notify(new ResetPasswordNotification($token));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
     }
 
     public function student(): HasOne

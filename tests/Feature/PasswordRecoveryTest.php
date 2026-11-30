@@ -67,6 +67,53 @@ class PasswordRecoveryTest extends TestCase
         $this->assertTrue(AuditLog::where('accion', 'contrasena_recuperacion_solicitada')->where('auditable_id', $user->id)->exists());
     }
 
+    /** Quien envía la petición controla `Host` (y `X-Forwarded-Host` tras un proxy): el enlace con el token jamás puede salir de ahí. */
+    public function test_the_reset_link_is_built_from_app_url_never_from_the_request_host(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        config(['app.url' => 'https://trayectoria.example']);
+        Notification::fake();
+        $user = $this->user();
+
+        $this->post('http://evil.example/olvide-mi-contrasena', ['email' => $user->email])->assertRedirect();
+
+        Notification::assertSentTo($user, ResetPasswordNotification::class, function (ResetPasswordNotification $notification) use ($user) {
+            $url = $notification->toMail($user)->actionUrl;
+
+            return str_starts_with($url, 'https://trayectoria.example/restablecer-contrasena/')
+                && ! str_contains($url, 'evil.example')
+                && str_contains($url, urlencode($user->email));
+        });
+    }
+
+    /** Un correo inexistente respondía en ~20 ms y uno real en ~210 ms (el hash del token): el tiempo delataba qué cuentas existen. */
+    public function test_the_answer_takes_the_same_minimum_time_whether_the_account_exists_or_not(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        config(['program.recovery_min_ms' => 300]);
+        Notification::fake();
+
+        foreach (['nadie@unal.edu.co', $this->user()->email] as $email) {
+            $start = hrtime(true);
+            $this->post('/olvide-mi-contrasena', ['email' => $email])->assertRedirect('/olvide-mi-contrasena');
+
+            $this->assertGreaterThanOrEqual(290, (hrtime(true) - $start) / 1e6, "{$email}: respondió más rápido que el mínimo.");
+        }
+    }
+
+    public function test_the_mail_is_sent_when_the_app_finishes_answering_not_while_it_answers(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        Notification::fake();
+        $user = $this->user();
+
+        $user->sendPasswordResetNotification('un-token');
+
+        Notification::assertNothingSent(); // la respuesta no espera al servidor de correo (su tardanza delataría qué cuentas existen)
+        $this->app->terminate();
+        Notification::assertSentTo($user, ResetPasswordNotification::class);
+    }
+
     public function test_an_unknown_or_inactive_email_gets_the_same_answer_and_no_mail(): void
     {
         $this->seed(DatabaseSeeder::class);
