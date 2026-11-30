@@ -1,0 +1,115 @@
+name: CI
+
+# Pruebas, estilo (Pint) y build en cada PR y en cada push a main. Las auditorías de dependencias van en un trabajo
+# aparte e informativo: Laravel 10 ya no recibe parches y sus avisos no tienen arreglo dentro de la versión 10.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Pint, pruebas y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        # Deben coincidir con phpunit.xml: usuario, contraseña y base de pruebas.
+        env:
+          POSTGRES_USER: trayectoria
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: trayectoria_estudiantil_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U trayectoria -d trayectoria_estudiantil_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, gd, zip, pdo_pgsql, fileinfo, bcmath
+          coverage: none
+
+      - name: Dependencias de PHP
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dependencias de Node
+        run: npm ci
+
+      - name: Entorno
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Estilo (Pint)
+        run: ./vendor/bin/pint --test
+
+      - name: Build de los assets
+        run: npm run build
+
+      - name: Pruebas
+        run: php artisan test
+
+  audits:
+    name: Auditoría de dependencias (informativa)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Informa sin bloquear y sin marcar el PR en rojo: si hay avisos, salen como anotación y en el resumen de la ejecución y el
+    # trabajo termina en verde (con `continue-on-error` a nivel de trabajo el PR mostraría igualmente una ✗). Laravel 10 ya no
+    # recibe parches, así que sus avisos solo se cierran migrando a Laravel 12 (ver «Seguridad de las dependencias» en el README).
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # --locked audita composer.lock sin instalar nada: sin él, composer busca un vendor/ que este trabajo no tiene.
+      - name: composer audit
+        run: |
+          if composer audit --locked --no-interaction --format=plain > audit.txt 2>&1; then
+            echo "### composer audit: sin avisos" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=composer audit::Hay avisos de seguridad en las dependencias de PHP (ver el resumen)."
+            { echo "### composer audit: avisos encontrados"; echo '```'; cat audit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Solo dependencias de producción: lo que llega al sitio compilado. vite/esbuild son del servidor de desarrollo.
+      - name: npm audit
+        run: |
+          if npm audit --omit=dev > npm-audit.txt 2>&1; then
+            echo "### npm audit (producción): sin avisos" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=npm audit::Hay avisos de seguridad en las dependencias de JavaScript de producción (ver el resumen)."
+            { echo "### npm audit (producción): avisos encontrados"; echo '```'; cat npm-audit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
