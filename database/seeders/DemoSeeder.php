@@ -22,11 +22,23 @@ use App\Models\TutorRequest;
 use App\Models\Tutorship;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class DemoSeeder extends Seeder
 {
     public function run(): void
     {
+        // Crea cuentas con la contraseña «password»: en producción sería una puerta abierta. Para la primera cuenta real, use
+        // `php artisan coordinacion:crear`.
+        if (app()->environment('production')) {
+            throw new RuntimeException('DemoSeeder crea cuentas con contraseña conocida y no se ejecuta en producción. Cree la primera cuenta con «php artisan coordinacion:crear».');
+        }
+
+        // Catálogos de ejemplo (no van a producción: ahí los carga Coordinación).
+        School::updateOrCreate(['nombre' => 'Colegio Nacional de Manizales'], ['caracter' => 'publico', 'municipio' => 'Manizales']);
+        School::updateOrCreate(['nombre' => 'Colegio Los Ángeles'], ['caracter' => 'privado', 'municipio' => 'Manizales']);
+        Company::updateOrCreate(['nombre' => 'Softlogic S.A.S.'], ['nit' => '900123456-1', 'sector' => 'Tecnología', 'tamano' => 'Mediana', 'ciudad' => 'Manizales']);
+
         $this->user('Ana Restrepo', 'coordinacion@unal.edu.co', Role::Coordinacion);
         // Profesor con tutorados (vínculos aceptados); profesor@ no tiene ninguno y sirve para probar la solicitud de tutoría.
         $tutor = $this->user('Carlos Pineda', 'profesor2@unal.edu.co', Role::Profesor);

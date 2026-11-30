@@ -58,4 +58,13 @@ class AcademicTermCurrentTest extends TestCase
 
         $this->assertNotNull(AcademicTerm::current());
     }
+
+    public function test_the_catalog_brings_enough_terms_for_a_new_install_to_run_for_years(): void
+    {
+        $this->seed(CatalogSeeder::class);
+
+        $this->assertDatabaseHas('academic_terms', ['codigo' => '2027-1']);
+        $this->assertDatabaseHas('academic_terms', ['codigo' => '2030-2']);
+        $this->assertSame(24, AcademicTerm::count(), '2019-1 a 2030-2');
+    }
 }

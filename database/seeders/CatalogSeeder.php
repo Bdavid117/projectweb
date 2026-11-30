@@ -3,17 +3,21 @@
 namespace Database\Seeders;
 
 use App\Models\AcademicTerm;
-use App\Models\Company;
 use App\Models\ExperienceType;
 use App\Models\RequestType;
-use App\Models\School;
 use Illuminate\Database\Seeder;
 
+/**
+ * Catálogos REALES, seguros para producción: periodos, tipos de solicitud y tipos de experiencia. Los colegios y las empresas los
+ * carga Coordinación desde «Catálogos»; los de ejemplo viven en DemoSeeder.
+ */
 class CatalogSeeder extends Seeder
 {
     public function run(): void
     {
-        foreach (range(2019, 2026) as $year) {
+        // Fechas de referencia (editables en «Catálogos»). Se siembran varios años por delante: sin un periodo que cubra la fecha, la
+        // sincronización diaria no tiene dónde guardar la foto de hoy.
+        foreach (range(2019, 2030) as $year) {
             AcademicTerm::updateOrCreate(['codigo' => "$year-1"], ['fecha_inicio' => "$year-02-01", 'fecha_fin' => "$year-06-15"]);
             AcademicTerm::updateOrCreate(['codigo' => "$year-2"], ['fecha_inicio' => "$year-08-01", 'fecha_fin' => "$year-12-15"]);
         }
@@ -37,10 +41,5 @@ class CatalogSeeder extends Seeder
         ] as [$nombre, $categoria]) {
             ExperienceType::updateOrCreate(['nombre' => $nombre], ['categoria' => $categoria]);
         }
-
-        School::updateOrCreate(['nombre' => 'Colegio Nacional de Manizales'], ['caracter' => 'publico', 'municipio' => 'Manizales']);
-        School::updateOrCreate(['nombre' => 'Colegio Los Ángeles'], ['caracter' => 'privado', 'municipio' => 'Manizales']);
-
-        Company::updateOrCreate(['nombre' => 'Softlogic S.A.S.'], ['nit' => '900123456-1', 'sector' => 'Tecnología', 'tamano' => 'Mediana', 'ciudad' => 'Manizales']);
     }
 }
