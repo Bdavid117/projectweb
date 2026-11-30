@@ -74,7 +74,7 @@ class StudentRoster
                         'nombre' => $student->user->name,
                         'cohorte' => $student->cohorte,
                         'estado' => $status,
-                        'papa' => $record ? Labels::decimal($record->papa) : '—',
+                        'papa' => $record ? Labels::papa($record->papa) : '—',
                         'avance' => $record ? (int) round((float) $record->porcentaje_avance).' %' : '—',
                         'tutor' => $student->tutorAssignments->first()?->tutor?->name ?? 'Sin tutor',
                     ];

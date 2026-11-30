@@ -57,6 +57,44 @@ class RequestStoreTest extends TestCase
         $response->assertDontSee('codigo_estudiante');
     }
 
+    public function test_the_form_warns_when_the_chosen_type_was_already_filed_this_term(): void
+    {
+        $this->signInSeeded(Role::Estudiante);
+        $repeated = RequestType::where('nombre', 'Cancelación de asignatura')->firstOrFail();
+        $other = RequestType::where('nombre', 'Homologación de créditos')->firstOrFail();
+
+        $response = $this->get('/solicitudes/nueva')->assertOk();
+
+        $response->assertSee('Ya radicó una solicitud de este tipo en este periodo.');
+        // El navegador muestra el aviso solo para los tipos de la lista; el otro tipo no está en ella.
+        $response->assertSee('JSON.parse(\'['.$repeated->id.']\')', false);
+        $response->assertDontSee('JSON.parse(\'['.$other->id.']\')', false);
+    }
+
+    public function test_filing_a_repeated_type_says_so_and_a_new_type_does_not(): void
+    {
+        $this->signInSeeded(Role::Estudiante);
+
+        $this->post('/solicitudes', $this->payload())->assertSessionHas('status', 'Solicitud radicada correctamente.');
+
+        $repeatedType = RequestType::where('nombre', 'Cancelación de asignatura')->firstOrFail();
+        $this->post('/solicitudes', $this->payload(['tipo' => $repeatedType->id]))
+            ->assertSessionHas('status', 'Solicitud radicada correctamente. Atención: ya tenía otra solicitud de este tipo en el periodo 2026-2.');
+
+        $this->post('/solicitudes', $this->payload(['tipo' => $repeatedType->id]))
+            ->assertSessionHas('status', 'Solicitud radicada correctamente. Atención: ya tenía 2 solicitudes más de este tipo en el periodo 2026-2.');
+    }
+
+    public function test_coordinacion_filing_for_a_student_also_gets_the_warning(): void
+    {
+        $this->signInSeeded(Role::Coordinacion);
+        $student = User::where('email', 'estudiante@unal.edu.co')->firstOrFail()->student;
+        $repeatedType = RequestType::where('nombre', 'Cancelación de asignatura')->firstOrFail();
+
+        $this->post('/solicitudes', $this->payload(['tipo' => $repeatedType->id, 'codigo_estudiante' => $student->codigo]))
+            ->assertSessionHas('status', 'Solicitud radicada correctamente. Atención: ya tenía otra solicitud de este tipo en el periodo 2026-2.');
+    }
+
     public function test_a_student_files_a_request_with_attachments(): void
     {
         $user = $this->signInSeeded(Role::Estudiante);

@@ -25,9 +25,7 @@ use Illuminate\View\View;
  */
 class ThesisManagementController extends Controller
 {
-    public function __construct(private readonly ThesisWorkflow $workflow)
-    {
-    }
+    public function __construct(private readonly ThesisWorkflow $workflow) {}
 
     public function create(Request $request, Student $student): View|RedirectResponse
     {

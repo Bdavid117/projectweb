@@ -47,7 +47,7 @@ class PanelTest extends TestCase
         $this->assertStringContainsString('href="'.route('students.show', $ruiz).'"', $html);
         $this->assertStringContainsString('data-name="Ruiz Salazar, Andrés"', $html);
         $this->assertStringContainsString('data-pct="88"', $html);
-        $this->assertStringContainsString('data-papa="3,2"', $html);
+        $this->assertStringContainsString('data-papa="3,20"', $html);
         $this->assertStringContainsString('data-cohort="2019-2"', $html);
         $this->assertSame(8, substr_count($html, 'data-dot'), 'Un punto por estudiante.');
     }

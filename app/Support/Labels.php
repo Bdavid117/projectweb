@@ -89,6 +89,25 @@ class Labels
         return $value === null || $value === '' ? '—' : number_format((float) $value, $digits, ',', '.');
     }
 
+    /**
+     * PAPA o promedio de UN estudiante: dos decimales, como lo entrega la institución (4,95). Con uno solo, 4,95 se vería «5,0» y
+     * 2,96 se vería «3,0» justo cuando la alerta dice que está por debajo de 3,00. Los promedios de una cohorte siguen con uno.
+     */
+    public static function papa(float|int|string|null $value): string
+    {
+        return self::decimal($value, 2);
+    }
+
+    /** Número para un campo de formulario: con coma decimal y sin ceros sobrantes (78.40 → 78,4); vacío si no hay dato. */
+    public static function decimalInput(float|int|string|null $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        return rtrim(rtrim(number_format((float) $value, 2, ',', ''), '0'), ',');
+    }
+
     public static function bytes(int $bytes): string
     {
         return $bytes < 1048576

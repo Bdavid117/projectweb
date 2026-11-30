@@ -8,6 +8,7 @@ use App\Models\AcademicTerm;
 use App\Models\CommitteeRequest;
 use App\Models\Internship;
 use App\Models\Intervention;
+use App\Models\SaberProResult;
 use App\Models\Student;
 use App\Models\Thesis;
 use App\Models\User;
@@ -42,7 +43,7 @@ class StudentProfile
             'cohort' => 'Cohorte '.$student->cohorte,
             'enrollment' => $latest?->numero_matricula ? $latest->numero_matricula.'.ª matrícula' : 'Sin matrícula registrada',
             'tutor' => $tutor ? 'Tutor asignado: '.$tutor->name : 'Sin tutor asignado',
-            'papa' => $latest ? Labels::decimal($latest->papa) : '—',
+            'papa' => $latest ? Labels::papa($latest->papa) : '—',
         ];
     }
 
@@ -74,12 +75,15 @@ class StudentProfile
             'notebook' => self::notebook($student, $records, $seesTutorships),
             'academicRows' => $records->reverse()->values()->map(fn (AcademicRecord $r) => [
                 'period' => $r->term->codigo,
-                'papa' => Labels::decimal($r->papa),
-                'average' => $r->promedio_periodo !== null ? Labels::decimal($r->promedio_periodo) : '—',
+                'papa' => Labels::papa($r->papa),
+                'average' => $r->promedio_periodo !== null ? Labels::papa($r->promedio_periodo) : '—',
                 'credits' => $r->creditos_cursados !== null ? $r->creditos_cursados.' de '.config('program.total_credits') : '—',
                 'advance' => (int) round((float) $r->porcentaje_avance),
             ])->all(),
             'timeline' => self::timeline($student),
+            'saberPro' => self::saberPro($student),
+            'admission' => self::admission($student, $viewer),
+            'healthUrl' => $viewer?->role === Role::Coordinacion ? route('health.show', $student) : null,
             'theses' => self::theses($student, $viewer),
             'internships' => self::internships($student, $viewer),
             'requests' => self::requests($student),
@@ -88,8 +92,8 @@ class StudentProfile
                 'details' => [
                     ['label' => 'Créditos cursados', 'value' => $latest ? $latest->creditos_cursados.' de '.config('program.total_credits') : '—'],
                     ['label' => 'Cupo del periodo', 'value' => $latest?->cupo_creditos ? $latest->cupo_creditos.' créditos' : '—'],
-                    ['label' => 'PAPA actual', 'value' => $latest ? Labels::decimal($latest->papa) : '—'],
-                    ['label' => 'Promedio anterior', 'value' => $previous ? Labels::decimal($previous->papa) : '—'],
+                    ['label' => 'PAPA actual', 'value' => $latest ? Labels::papa($latest->papa) : '—'],
+                    ['label' => 'Promedio anterior', 'value' => $previous ? Labels::papa($previous->papa) : '—'],
                 ],
             ],
             'showTutorials' => $seesTutorships,
@@ -116,6 +120,46 @@ class StudentProfile
     }
 
     /**
+     * RF-12: resultados de Saber Pro del estudiante, del más reciente al más antiguo, cada uno con su fecha de presentación.
+     *
+     * @return list<array{date: string, global: string, modules: list<array{0: string, 1: string}>}>
+     */
+    private static function saberPro(Student $student): array
+    {
+        return $student->saberProResults()->orderByDesc('fecha_presentacion')->orderByDesc('id')->get()
+            ->map(fn (SaberProResult $result) => [
+                'date' => Labels::date($result->fecha_presentacion),
+                'global' => Labels::decimal($result->puntaje_global, 0),
+                'modules' => collect($result->resultados_json ?? [])
+                    ->map(fn ($score, $key) => [SaberProResult::MODULES[$key] ?? ucfirst(str_replace('_', ' ', (string) $key)), Labels::decimal($score, 0)])
+                    ->values()->all(),
+            ])->all();
+    }
+
+    /**
+     * RF-09 y RF-11: perfil de ingreso para la pestaña General. Lo ven quienes ven la ficha; solo Coordinación lo edita desde aquí.
+     *
+     * @return array{registered: bool, rows: list<array{0: string, 1: string}>, editUrl: ?string}
+     */
+    private static function admission(Student $student, ?User $viewer): array
+    {
+        $profile = $student->admissionProfile()->with('school')->first();
+
+        return [
+            'registered' => $profile !== null,
+            'rows' => $profile === null ? [] : [
+                ['Colegio', $profile->school?->nombre ?? '—'],
+                ['Carácter', $profile->school?->caracterLabel() ?? '—'],
+                ['Municipio', $profile->school?->municipio ?? '—'],
+                ['Puntaje Saber 11', Labels::decimal($profile->puntaje_saber11)],
+                ['Puntaje de admisión', Labels::decimal($profile->puntaje_admision)],
+                ['Hobby formal', $profile->hobby_formal ?? '—'],
+            ],
+            'editUrl' => $viewer?->role === Role::Coordinacion ? route('admission.edit', $student) : null,
+        ];
+    }
+
+    /**
      * Cuaderno de ruta: el PAPA de cada periodo, las experiencias y las tutorías en un solo eje, del periodo más reciente
      * al más antiguo. Cada entrada lleva la corriente a la que pertenece (académico, experiencia o acompañamiento).
      *
@@ -130,7 +174,7 @@ class StudentProfile
             'period' => $r->term->codigo,
             'at' => $r->term->fecha_fin ?? $r->term->fecha_inicio,
             'kind' => 'academico',
-            'text' => 'PAPA '.Labels::decimal($r->papa).($r->promedio_periodo !== null ? ' · promedio del periodo '.Labels::decimal($r->promedio_periodo) : ''),
+            'text' => 'PAPA '.Labels::papa($r->papa).($r->promedio_periodo !== null ? ' · promedio del periodo '.Labels::papa($r->promedio_periodo) : ''),
         ]);
 
         foreach ($student->experiences()->get() as $experience) {

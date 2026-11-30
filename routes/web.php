@@ -2,10 +2,14 @@
 
 use App\Http\Controllers\AcademicHistoryController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdmissionProfileController;
 use App\Http\Controllers\AdvisoryController;
 use App\Http\Controllers\AlertController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ExperienceController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\HealthProfileController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InternshipController;
 use App\Http\Controllers\InternshipFollowUpController;
@@ -15,13 +19,16 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\MyTutorController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PanelController;
+use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\SyncController;
 use App\Http\Controllers\ThesisController;
 use App\Http\Controllers\ThesisManagementController;
 use App\Http\Controllers\TutorRequestController;
 use App\Http\Controllers\TutorshipController;
+use App\Http\Controllers\UserAdminController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -40,9 +47,15 @@ Route::redirect('/', '/panel');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login.show');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:5,1')->name('login.store');
+
+    // RF-04: recuperar la contraseña. Su propio prefijo de límite: no comparte intentos con el login.
+    Route::get('/olvide-mi-contrasena', [PasswordRecoveryController::class, 'request'])->name('password.request');
+    Route::post('/olvide-mi-contrasena', [PasswordRecoveryController::class, 'email'])->middleware('throttle:5,1,recuperacion')->name('password.email');
+    Route::get('/restablecer-contrasena/{token}', [PasswordRecoveryController::class, 'resetForm'])->name('password.reset');
+    Route::post('/restablecer-contrasena', [PasswordRecoveryController::class, 'reset'])->middleware('throttle:5,1,recuperacion')->name('password.update');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/notificaciones', NotificationController::class)->name('notifications.index');
@@ -105,6 +118,15 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/perfil', [ProfileController::class, 'show'])->middleware('role:estudiante')->name('profile.show');
     Route::put('/perfil', [ProfileController::class, 'update'])->middleware('role:estudiante')->name('profile.update');
+    // RF-09 y RF-11: perfil de ingreso; lo edita el estudiante en «Mi perfil» y Coordinación desde la ficha.
+    Route::put('/perfil/ingreso', [AdmissionProfileController::class, 'update'])->middleware('role:estudiante')->name('profile.admission');
+    Route::middleware('role:coordinacion')->group(function () {
+        Route::get('/estudiantes/{student}/perfil-ingreso', [AdmissionProfileController::class, 'edit'])->name('admission.edit');
+        Route::put('/estudiantes/{student}/perfil-ingreso', [AdmissionProfileController::class, 'updateForStudent'])->name('admission.update');
+        // RF-10 y RNF-05: perfil psicosocial y de salud, solo Coordinación y con cada lectura auditada.
+        Route::get('/estudiantes/{student}/perfil-salud', [HealthProfileController::class, 'show'])->name('health.show');
+        Route::put('/estudiantes/{student}/perfil-salud', [HealthProfileController::class, 'update'])->name('health.update');
+    });
     Route::get('/trabajo-de-grado', [ThesisController::class, 'show'])->middleware('role:estudiante')->name('thesis.show');
     Route::put('/trabajo-de-grado', [ThesisController::class, 'update'])->middleware('role:estudiante')->name('thesis.update');
     Route::get('/historia-academica', [AcademicHistoryController::class, 'index'])->middleware('role:estudiante')->name('academic-history.index');
@@ -158,8 +180,27 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:coordinacion')->group(function () {
         Route::redirect('/admin', '/admin/usuarios');
         Route::get('/admin/usuarios', [AdminController::class, 'users'])->name('users.index');
+        // RF-02: alta de cuentas, cambio de rol y activar o desactivar.
+        Route::get('/admin/usuarios/crear', [UserAdminController::class, 'create'])->name('users.create');
+        Route::post('/admin/usuarios', [UserAdminController::class, 'store'])->name('users.store');
+        Route::get('/admin/usuarios/{usuario}/editar', [UserAdminController::class, 'edit'])->name('users.edit');
+        Route::put('/admin/usuarios/{usuario}', [UserAdminController::class, 'update'])->name('users.update');
         Route::get('/admin/cargas', [AdminController::class, 'imports'])->name('cargas.index');
+        // RF-13 y RF-17: sincronización con la API institucional, su registro y el reintento de las fallidas.
+        Route::get('/admin/sincronizaciones', [SyncController::class, 'index'])->name('sync.index');
+        Route::post('/admin/sincronizaciones', [SyncController::class, 'run'])->name('sync.run');
+        Route::post('/admin/sincronizaciones/{sincronizacion}/reintentar', [SyncController::class, 'retry'])->name('sync.retry');
+        // RF-05 y RF-12: cargas masivas desde Excel, con su plantilla y el detalle de cada lote.
+        Route::post('/admin/cargas', [ImportController::class, 'store'])->name('cargas.store');
+        Route::get('/admin/cargas/plantilla/{tipo}', [ImportController::class, 'template'])->name('cargas.template');
+        Route::get('/admin/cargas/{carga}', [ImportController::class, 'show'])->name('cargas.show');
         Route::get('/admin/catalogos', [AdminController::class, 'catalogs'])->name('catalogos.index');
+        // Alta, edición y baja de cada catálogo (periodos, tipos de solicitud y de experiencia, colegios y empresas).
+        Route::get('/admin/catalogos/{catalogo}/crear', [CatalogController::class, 'create'])->name('catalogos.create');
+        Route::post('/admin/catalogos/{catalogo}', [CatalogController::class, 'store'])->name('catalogos.store');
+        Route::get('/admin/catalogos/{catalogo}/{registro}/editar', [CatalogController::class, 'edit'])->name('catalogos.edit');
+        Route::put('/admin/catalogos/{catalogo}/{registro}', [CatalogController::class, 'update'])->name('catalogos.update');
+        Route::delete('/admin/catalogos/{catalogo}/{registro}', [CatalogController::class, 'destroy'])->name('catalogos.destroy');
         Route::get('/admin/bitacora', [AdminController::class, 'audit'])->name('bitacora.index');
     });
 });

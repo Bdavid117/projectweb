@@ -64,12 +64,16 @@
                     <p class="text-base text-[var(--trz-texto-2)]">Use sus credenciales institucionales.</p>
                 </div>
 
+                @if(session('status'))
+                    <x-flash :message="session('status')" />
+                @endif
+
                 <x-form-field label="Correo institucional" name="email" type="email" placeholder="usuario@unal.edu.co" icon="mail" autocomplete="username" :value="old('email')" />
                 <x-form-field label="Contraseña" name="password" type="password" placeholder="••••••••••" autocomplete="current-password" />
 
                 <x-button variant="primary" type="submit" class="mt-1 w-full min-h-12" data-busy-label="Ingresando…">Ingresar</x-button>
 
-                <a href="#" class="inline-flex w-fit items-center text-[15px] font-semibold text-[var(--trz-hilo-texto)] hover:underline max-md:-my-2.5 max-md:min-h-11">¿Olvidó su contraseña?</a>
+                <a href="{{ route('password.request') }}" class="inline-flex w-fit items-center text-[15px] font-semibold text-[var(--trz-hilo-texto)] hover:underline max-md:-my-2.5 max-md:min-h-11">¿Olvidó su contraseña?</a>
             </form>
 
             <p class="text-[13px] text-[var(--trz-texto-2)]">Las contraseñas se almacenan cifradas.</p>

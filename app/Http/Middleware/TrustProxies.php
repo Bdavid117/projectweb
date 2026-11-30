@@ -14,6 +14,12 @@ class TrustProxies extends Middleware
      */
     protected $proxies;
 
+    /** Los proxies confiables salen de TRUSTED_PROXIES (config `app.trusted_proxies`); sin ellos X-Forwarded-* se ignora. */
+    protected function proxies()
+    {
+        return config('app.trusted_proxies');
+    }
+
     /**
      * The headers that should be used to detect proxies.
      *

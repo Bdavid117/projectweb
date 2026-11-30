@@ -16,6 +16,11 @@ return [
     'company_sizes' => ['Microempresa', 'Pequeña', 'Mediana', 'Grande'],
     'attachment_max_kb' => 5120,
     'attachment_max_files' => 5,
+    // Cargas masivas desde Excel (RF-05, RF-12). PHP además limita la subida (`upload_max_filesize` / `post_max_size`).
+    'import_max_kb' => 5120,
+    'import_max_rows' => 2000,
+    // Cuántos rechazos se guardan en el detalle de una carga; el conteo total siempre es exacto.
+    'import_max_logged_rejections' => 500,
     /*
      * Reglas de alertas tempranas (RF-37), evaluadas cada día por `php artisan alertas:evaluar`. Son parámetros del programa: los valores
      * por defecto son una PROPUESTA del desarrollo (el documento de análisis define los tipos de regla, no los umbrales); cambie `activa`

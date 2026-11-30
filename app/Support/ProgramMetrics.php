@@ -226,7 +226,7 @@ class ProgramMetrics
                     'code' => $row->codigo,
                     'cohort' => $row->cohorte,
                     'pct' => $pct,
-                    'papa' => $row->papa !== null ? Labels::decimal($row->papa) : '—',
+                    'papa' => $row->papa !== null ? Labels::papa($row->papa) : '—',
                     'papaLow' => $row->papa !== null && (float) $row->papa < config('program.papa_alert'),
                     'state' => $row->estado,
                     'stateLabel' => Labels::studentStatus((string) $row->estado)[0],

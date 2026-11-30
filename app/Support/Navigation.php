@@ -85,6 +85,7 @@ class Navigation
         return [
             ['key' => 'usuarios', 'icon' => 'users', 'label' => 'Usuarios y roles', 'href' => '/admin/usuarios'],
             ['key' => 'cargas', 'icon' => 'file-spreadsheet', 'label' => 'Cargas desde Excel', 'href' => '/admin/cargas'],
+            ['key' => 'sincronizaciones', 'icon' => 'rotate-ccw', 'label' => 'Sincronizaciones', 'href' => '/admin/sincronizaciones'],
             ['key' => 'catalogos', 'icon' => 'book-marked', 'label' => 'Catálogos', 'href' => '/admin/catalogos'],
             ['key' => 'bitacora', 'icon' => 'scroll-text', 'label' => 'Bitácora', 'href' => '/admin/bitacora'],
         ];

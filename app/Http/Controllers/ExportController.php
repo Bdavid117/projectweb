@@ -58,7 +58,7 @@ class ExportController extends Controller
     /** @param  array<string, mixed>  $data */
     private function fichaExcel(array $data, string $filename): StreamedResponse
     {
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Ficha');
         $row = 1;
@@ -169,7 +169,7 @@ class ExportController extends Controller
     /** @param  list<array<string, string>>  $rows */
     private function listExcel(array $rows): StreamedResponse
     {
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Estudiantes');
 
@@ -201,7 +201,7 @@ class ExportController extends Controller
 
     private function pdf(string $html, string $filename, string $orientation = 'portrait'): Response
     {
-        $options = new Options();
+        $options = new Options;
         $options->set('defaultFont', 'DejaVu Sans'); // tiene tildes y ñ
         $options->set('isRemoteEnabled', false);      // no carga recursos externos
 

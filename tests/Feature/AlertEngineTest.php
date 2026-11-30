@@ -232,7 +232,9 @@ class AlertEngineTest extends TestCase
     public function test_coordination_and_the_students_tutor_can_mark_an_alert_attended_and_it_is_audited(): void
     {
         $this->seed(DatabaseSeeder::class);
-        $alert = Alert::where('atendida', false)->firstOrFail();
+        // Dos alertas abiertas de estudiantes CON tutor, elegidas por id: sin orden, PostgreSQL devuelve las filas según su posición
+        // física (que cambia al actualizar una) y a veces salía la de un estudiante sin tutor.
+        [$alert, $other] = Alert::where('atendida', false)->whereIn('student_id', TutorAssignment::select('student_id'))->orderBy('id')->get()->all();
 
         $coordination = $this->signInSeeded(Role::Coordinacion);
         $this->post(route('alerts.attend', $alert))->assertRedirect()->assertSessionHas('status');
@@ -240,8 +242,7 @@ class AlertEngineTest extends TestCase
         $this->assertTrue($alert->fresh()->atendida);
         $this->assertSame(1, AuditLog::where('auditable_type', (new Alert)->getMorphClass())->where('auditable_id', $alert->id)->where('user_id', $coordination->id)->count());
 
-        $other = Alert::where('atendida', false)->firstOrFail();
-        $tutor = User::find(TutorAssignment::where('student_id', $other->student_id)->value('tutor_id'));
+        $tutor = User::findOrFail(TutorAssignment::where('student_id', $other->student_id)->value('tutor_id'));
         $this->actingAs($tutor)->post(route('alerts.attend', $other))->assertRedirect();
         $this->assertTrue($other->fresh()->atendida);
     }
@@ -249,7 +250,8 @@ class AlertEngineTest extends TestCase
     public function test_anyone_else_is_refused(): void
     {
         $this->seed(DatabaseSeeder::class);
-        $alert = Alert::where('atendida', false)->firstOrFail();
+        // De un estudiante CON tutor y por id (ver arriba): con uno sin tutor, `id != NULL` no devuelve a ningún profesor «extraño».
+        $alert = Alert::where('atendida', false)->whereIn('student_id', TutorAssignment::select('student_id'))->orderBy('id')->firstOrFail();
 
         $this->signInSeeded(Role::Estudiante);
         $this->post(route('alerts.attend', $alert))->assertForbidden();

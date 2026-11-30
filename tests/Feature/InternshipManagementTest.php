@@ -30,11 +30,16 @@ class InternshipManagementTest extends TestCase
         return User::where('email', 'profesor@unal.edu.co')->firstOrFail();
     }
 
-    /** Un estudiante sin vínculo de tutoría con profesor@ y sin práctica. */
+    /**
+     * Un estudiante sin práctica y sin vínculo de tutoría con NINGÚN profesor. Con orden explícito: sin él PostgreSQL devuelve
+     * «el primero» según el orden físico de las filas, que cambia con las escrituras de otras pruebas; y si fuera tutorado de
+     * Carlos Pineda (profesor2@, que sí tiene tutorados), su nombre saldría en las alertas de la campana de ese profesor.
+     */
     private function unlinkedStudent(): Student
     {
         return Student::whereDoesntHave('internships')
-            ->whereDoesntHave('tutorAssignments', fn ($q) => $q->where('tutor_id', $this->adviser()->id))
+            ->whereDoesntHave('tutorAssignments')
+            ->orderBy('id')
             ->firstOrFail();
     }
 
@@ -263,7 +268,7 @@ class InternshipManagementTest extends TestCase
 
         $internship->update(['asesor_id' => $this->adviser()->id]);
         $this->delete("/seguimientos/{$followUp->id}")->assertRedirect("/practicas/{$internship->id}");
-        $this->assertNull($followUp->fresh());
+        $this->assertSoftDeleted($followUp);
         $this->assertTrue(AuditLog::where('accion', 'seguimiento_practica_eliminado')->exists());
     }
 

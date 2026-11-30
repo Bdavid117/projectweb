@@ -132,9 +132,9 @@ class StudentScopeTest extends TestCase
     {
         $this->actingAs($this->carlos)->get(route('students.show', $this->juan))->assertOk();
 
-        $next = AcademicTerm::create(['codigo' => '2027-1', 'fecha_inicio' => '2027-02-01', 'fecha_fin' => '2027-06-15']);
+        $next = AcademicTerm::create(['codigo' => '2031-1', 'fecha_inicio' => '2031-02-01', 'fecha_fin' => '2031-06-15']);
         AcademicRecord::create(['student_id' => $this->juan->id, 'term_id' => $next->id, 'papa' => 4.0, 'promedio_periodo' => 4.0, 'cupo_creditos' => 21, 'creditos_cursados' => 120, 'porcentaje_avance' => 75, 'numero_matricula' => 8]);
-        $this->assertSame('2027-1', AcademicTerm::current()->codigo);
+        $this->assertSame('2031-1', AcademicTerm::current()->codigo);
 
         // El vínculo es por periodo: hay que volver a solicitarlo y que el estudiante lo acepte.
         $this->actingAs($this->carlos)->get(route('students.show', $this->juan))->assertForbidden();

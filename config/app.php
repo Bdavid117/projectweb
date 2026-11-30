@@ -1,5 +1,10 @@
 <?php
 
+use App\Providers\AppServiceProvider;
+use App\Providers\AuthServiceProvider;
+use App\Providers\EventServiceProvider;
+use App\Providers\RouteServiceProvider;
+use App\Support\Env;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\ServiceProvider;
 
@@ -16,7 +21,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'Trayectoria Estudiantil'),
 
     /*
     |--------------------------------------------------------------------------
@@ -71,6 +76,21 @@ return [
     */
 
     'timezone' => 'America/Bogota',
+
+    /*
+    |--------------------------------------------------------------------------
+    | HTTPS obligatorio (RNF-02)
+    |--------------------------------------------------------------------------
+    |
+    | En producción toda petición HTTP se redirige a HTTPS (ver App\Http\Middleware\ForceHttps). Se puede forzar con FORCE_HTTPS
+    | y, si hay un proxy que termina TLS, hay que declararlo en TRUSTED_PROXIES («*» o una lista de IP separada por comas) para
+    | que se crea su cabecera X-Forwarded-Proto.
+    |
+    */
+
+    'force_https' => Env::flag('FORCE_HTTPS', env('APP_ENV') === 'production'),
+
+    'trusted_proxies' => ($proxies = env('TRUSTED_PROXIES')) === '*' ? '*' : ($proxies ? array_map('trim', explode(',', $proxies)) : null),
 
     /*
     |--------------------------------------------------------------------------
@@ -163,11 +183,11 @@ return [
         /*
          * Application Service Providers...
          */
-        App\Providers\AppServiceProvider::class,
-        App\Providers\AuthServiceProvider::class,
+        AppServiceProvider::class,
+        AuthServiceProvider::class,
         // App\Providers\BroadcastServiceProvider::class,
-        App\Providers\EventServiceProvider::class,
-        App\Providers\RouteServiceProvider::class,
+        EventServiceProvider::class,
+        RouteServiceProvider::class,
     ])->toArray(),
 
     /*

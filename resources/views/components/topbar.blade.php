@@ -64,7 +64,7 @@
 
         <div class="hidden items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--trz-papel)] px-3 py-2 sm:flex" title="Periodo académico">
             <x-ui-icon name="calendar" class="h-[15px] w-[15px] text-[var(--trz-texto-2)]" />
-            <span class="text-sm font-semibold text-[var(--trz-tinta)]">{{ $period }}</span>
+            <span class="text-sm font-semibold text-[var(--trz-tinta)] xl:whitespace-nowrap">{{ $period }}</span>
         </div>
 
         <div class="relative" x-data="notifications('{{ route('notifications.index') }}', {{ $notificationCount }})" @keydown.escape.window="open = false" @click.outside="open = false">
@@ -90,11 +90,11 @@
             <button type="button" data-menu="usuario" class="flex items-center gap-2 rounded-[var(--radius-md)] py-1 pl-1 pr-1 hover:bg-[var(--trz-hilo-fondo)] xl:pr-2" aria-haspopup="true" :aria-expanded="open" @click="open = !open">
                 <span class="sr-only">Menú de usuario de</span>
                 <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--trz-hilo-fondo)] text-[13px] font-bold text-[var(--trz-hilo-texto)]" aria-hidden="true">{{ $user['initials'] }}</span>
-                <span class="hidden flex-col text-left leading-tight xl:flex">
-                    <span class="text-[13px] font-bold text-[var(--trz-tinta)]">{{ $user['name'] }}</span>
-                    <span class="text-[13px] text-[var(--trz-texto-2)]">{{ $user['role'] }}</span>
+                <span class="hidden min-w-0 max-w-44 flex-col text-left leading-tight min-[1440px]:flex">
+                    <span class="truncate text-[13px] font-bold text-[var(--trz-tinta)]">{{ $user['name'] }}</span>
+                    <span class="truncate text-[13px] text-[var(--trz-texto-2)]">{{ $user['role'] }}</span>
                 </span>
-                <span class="sr-only xl:hidden">{{ $user['name'] }}</span>
+                <span class="sr-only min-[1440px]:hidden">{{ $user['name'] }}</span>
             </button>
             <div x-show="open" x-cloak x-transition.origin.top.right.duration.150ms class="absolute right-0 top-full z-50 mt-1 w-[min(300px,calc(100vw-36px))] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--trz-linea)] bg-[var(--trz-superficie)] shadow-[var(--shadow-menu)]">
                 <div class="flex flex-col gap-0.5 border-b border-[var(--trz-linea)] px-[18px] py-3.5 [overflow-wrap:anywhere]">

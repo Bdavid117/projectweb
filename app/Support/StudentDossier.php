@@ -37,8 +37,8 @@ class StudentDossier
             ],
             'historia' => $records->map(fn (AcademicRecord $r) => [
                 'periodo' => $r->term->codigo,
-                'papa' => Labels::decimal($r->papa),
-                'promedio' => $r->promedio_periodo !== null ? Labels::decimal($r->promedio_periodo) : '—',
+                'papa' => Labels::papa($r->papa),
+                'promedio' => $r->promedio_periodo !== null ? Labels::papa($r->promedio_periodo) : '—',
                 'creditos' => $r->creditos_cursados !== null ? $r->creditos_cursados.' de '.config('program.total_credits') : '—',
                 'avance' => (int) round((float) $r->porcentaje_avance).' %',
             ])->values()->all(),

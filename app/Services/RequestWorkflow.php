@@ -43,7 +43,7 @@ class RequestWorkflow
                     $stored[] = $path;
                     $request->attachments()->create([
                         'ruta' => $path,
-                        'nombre_original' => $file->getClientOriginalName(),
+                        'nombre_original' => self::storedName($file->getClientOriginalName()),
                         'mime' => $file->getMimeType() ?? 'application/octet-stream',
                         'tamano' => $file->getSize(),
                     ]);
@@ -60,6 +60,24 @@ class RequestWorkflow
 
             throw $e;
         }
+    }
+
+    /**
+     * Nombre con el que se guarda un soporte: la columna admite 255 caracteres y un nombre más largo daba un 500. Se acorta
+     * el cuerpo y se conserva la extensión.
+     */
+    public static function storedName(string $name, int $max = 255): string
+    {
+        $name = basename(str_replace('\\', '/', $name));
+
+        if (mb_strlen($name) <= $max) {
+            return $name;
+        }
+
+        $extension = pathinfo($name, PATHINFO_EXTENSION);
+        $suffix = $extension !== '' && mb_strlen($extension) <= 10 ? '.'.$extension : '';
+
+        return mb_substr(pathinfo($name, PATHINFO_FILENAME), 0, $max - mb_strlen($suffix)).$suffix;
     }
 
     public function startReview(CommitteeRequest $request, User $actor): void
@@ -118,6 +136,18 @@ class RequestWorkflow
             ->where('term_id', $request->term_id)
             ->where('id', '!=', $request->id)
             ->count();
+    }
+
+    /** Ids de los tipos de solicitud que el estudiante ya radicó en el periodo (RF-29: para avisar al elegir el mismo tipo). @return list<int> */
+    public function existingTypeIds(Student $student, AcademicTerm $term): array
+    {
+        return CommitteeRequest::where('student_id', $student->id)
+            ->where('term_id', $term->id)
+            ->pluck('request_type_id')
+            ->unique()
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
     }
 
     /** @return array<int, string> */

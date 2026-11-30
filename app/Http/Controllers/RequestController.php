@@ -38,6 +38,7 @@ class RequestController extends Controller
             'requestTypes' => RequestType::orderBy('id')->pluck('nombre', 'id'),
             'termLabel' => $term?->codigo ?? 'Sin periodo',
             'existing' => $student && $term ? $workflow->existingTypeNames($student, $term) : [],
+            'existingIds' => $student && $term ? $workflow->existingTypeIds($student, $term) : [],
             'steps' => [
                 ['number' => 1, 'title' => 'Radicada', 'detail' => 'Queda registrada con fecha y ya no puede editarla.'],
                 ['number' => 2, 'title' => 'En revisión', 'detail' => 'El comité asesor estudia el caso.'],
@@ -69,7 +70,17 @@ class RequestController extends Controller
             $user,
         );
 
-        return redirect()->route('requests.show', $solicitud)->with('status', 'Solicitud radicada correctamente.');
+        return redirect()->route('requests.show', $solicitud)->with('status', $this->filedMessage($workflow->repeatedCount($solicitud), $term->codigo));
+    }
+
+    /** RF-29: avisa, sin impedirlo, cuando el estudiante ya tenía solicitudes del mismo tipo en el periodo. */
+    private function filedMessage(int $previous, string $term): string
+    {
+        return match (true) {
+            $previous === 0 => 'Solicitud radicada correctamente.',
+            $previous === 1 => "Solicitud radicada correctamente. Atención: ya tenía otra solicitud de este tipo en el periodo {$term}.",
+            default => "Solicitud radicada correctamente. Atención: ya tenía {$previous} solicitudes más de este tipo en el periodo {$term}.",
+        };
     }
 
     public function index(Request $request): View

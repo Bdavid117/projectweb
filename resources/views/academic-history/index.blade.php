@@ -4,8 +4,8 @@
     $count = $records->count();
     $sentence = $count === 0 ? '' : 'Su PAPA '
         .($count > 1
-            ? 'pasó de '.\App\Support\Labels::decimal($first->papa).' a '.\App\Support\Labels::decimal($latest->papa).' en '.$count.' periodos registrados'
-            : 'es '.\App\Support\Labels::decimal($latest->papa).' en el único periodo registrado')
+            ? 'pasó de '.\App\Support\Labels::papa($first->papa).' a '.\App\Support\Labels::papa($latest->papa).' en '.$count.' periodos registrados'
+            : 'es '.\App\Support\Labels::papa($latest->papa).' en el único periodo registrado')
         .($latest->creditos_cursados ? ', y ya cursó '.$latest->creditos_cursados.' créditos: el '.(int) round((float) $latest->porcentaje_avance).' % del plan' : '').'.';
 @endphp
 
@@ -71,8 +71,8 @@
                                 @php($advance = (int) round((float) $record->porcentaje_avance))
                                 <tr class="border-b border-[var(--trz-linea)]">
                                     <th scope="row" class="whitespace-nowrap py-3.5 pr-2 text-left font-semibold text-[var(--trz-tinta)] sm:pr-4">{{ $record->term->codigo }}</th>
-                                    <td class="px-2 py-3.5 font-semibold text-[var(--trz-tinta)] sm:px-4">{{ \App\Support\Labels::decimal($record->papa) }}</td>
-                                    <td class="hidden px-4 py-3.5 text-[var(--trz-texto-2)] sm:table-cell">{{ $record->promedio_periodo !== null ? \App\Support\Labels::decimal($record->promedio_periodo) : '-' }}</td>
+                                    <td class="px-2 py-3.5 font-semibold text-[var(--trz-tinta)] sm:px-4">{{ \App\Support\Labels::papa($record->papa) }}</td>
+                                    <td class="hidden px-4 py-3.5 text-[var(--trz-texto-2)] sm:table-cell">{{ $record->promedio_periodo !== null ? \App\Support\Labels::papa($record->promedio_periodo) : '-' }}</td>
                                     <td class="px-2 py-3.5 text-[var(--trz-texto-2)] sm:px-4">{{ $record->creditos_cursados ?? '-' }}</td>
                                     <td class="py-3.5 pl-2 sm:pl-4">
                                         <div class="flex items-center gap-2 sm:gap-3">

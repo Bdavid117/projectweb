@@ -1,17 +1,20 @@
 # Trayectoria Estudiantil
 
-Sistema de seguimiento de trayectorias estudiantiles para un área de coordinación académica. Construido con **Laravel 10** (PHP 8.1) y **Tailwind CSS v4**, con el sistema de diseño «El hilo» (tema claro y oscuro, tablet y móvil) diseñado en Pencil.
+Sistema de seguimiento de trayectorias estudiantiles para un área de coordinación académica. Construido con **Laravel 10** (PHP 8.2 o superior) y **Tailwind CSS v4**, con el sistema de diseño «El hilo» (tema claro y oscuro, tablet y móvil) diseñado en Pencil.
 
-> **Estado actual del proyecto (30/10/2026):** todas las pantallas leen de PostgreSQL (26 tablas, modelos y seeders) con login real y 3 roles (estudiante, profesor y coordinación; el profesor también ejerce de tutor desde el grupo «Tutoría» de su menú). Solicitudes (radicar con soportes, revisión y decisión del comité), tutorías (ventana de edición de 24 horas) y experiencias formativas (el estudiante registra, Coordinación valida o rechaza) tienen CRUD con validación en español y permisos por rol. El portal del estudiante (`/perfil`, `/historia-academica`, `/trabajo-de-grado`, `/practica`) permite editar perfil, trabajo de grado y práctica con bitácora de cambios, y el estudiante decide quién ve su información en «Mi tutor». La administración (`/admin/usuarios|cargas|catalogos|bitacora`) sigue en **solo lectura**. El navbar es funcional (notificaciones, menú de usuario y menú lateral en móvil), hay logo propio, login rediseñado e íconos animados. Pruebas: 260 en verde. **Pendiente:** gestión de usuarios, catálogos y bitácora de auditoría (#37), carga masiva desde Excel (#27), perfil psicosocial restringido (#25), recuperación de contraseña (#46), alertas automáticas (#47), CI (#28), pruebas E2E (#29) y actualización de Laravel por avisos de seguridad (#45). El detalle está en las [issues](https://github.com/Bdavid117/projectweb/issues) y en el tablero del proyecto.
+> **Estado actual del proyecto (29/11/2026):** los 40 requisitos funcionales del documento de análisis (RF-01 a RF-40) están implementados y los no funcionales (RNF-01 a RNF-20) cubiertos, salvo dos verificaciones manuales que ninguna prueba automática reemplaza: RNF-17 (instalar siguiendo solo este README en otro equipo) y RNF-18 (probar el flujo principal en Chrome, Firefox, Edge y Safari). Ver la [cobertura de requisitos](#cobertura-de-requisitos). Todas las pantallas leen de PostgreSQL (26 tablas, modelos y seeders) con login real, recuperación de contraseña y 3 roles (estudiante, profesor y coordinación; el profesor también ejerce de tutor desde el grupo «Tutoría» de su menú). Coordinación administra usuarios y roles, catálogos, cargas masivas desde Excel, sincronizaciones con la API institucional y la bitácora de cambios. Pruebas: **619 en verde** (PHPUnit), Pint sin errores y una auditoría de accesibilidad con axe (WCAG 2.1 A/AA, tema claro y oscuro) en Playwright. **Decisiones que conviene conocer:** (1) la API institucional se consume con un contrato configurable (ver [Configuración](#configuración)) porque el sistema real no está definido; (2) las notificaciones de la campana son una bandeja de trabajo pendiente derivada del estado, así que no tienen «leído/no leído»; (3) Laravel 10 ya no recibe parches de seguridad: ver [Seguridad de las dependencias](#seguridad-de-las-dependencias). El detalle está en las [issues](https://github.com/Bdavid117/projectweb/issues).
 
 ## Índice
 
 - [Pantallas](#pantallas)
+- [Cobertura de requisitos](#cobertura-de-requisitos)
 - [Stack técnico](#stack-técnico)
 - [Requisitos](#requisitos)
 - [Instalación](#instalación)
+- [Configuración](#configuración)
 - [Comandos](#comandos)
 - [Arquitectura](#arquitectura)
+- [Seguridad de las dependencias](#seguridad-de-las-dependencias)
 - [Convención de commits](#convención-de-commits)
 - [Documentación adicional](#documentación-adicional)
 
@@ -32,14 +35,45 @@ Sistema de seguimiento de trayectorias estudiantiles para un área de coordinaci
 | Registrar / editar tutoría | `GET /estudiantes/{id}/tutorias/crear`, `GET /tutorias/{id}/editar` | profesor con vínculo vigente, coordinación |
 | Indicadores del programa | `GET /indicadores` | coordinación |
 | Experiencias formativas | `GET /experiencias` y formularios | estudiante registra; coordinación valida; el profesor lee las de sus tutorados |
-| Mi perfil, Mi historia académica, Mi trabajo de grado, Mi práctica | `GET /perfil`, `/historia-academica`, `/trabajo-de-grado`, `/practica` | estudiante |
-| Administración (solo lectura) | `GET /admin/usuarios`, `/admin/cargas`, `/admin/catalogos`, `/admin/bitacora` | coordinación |
+| Mi perfil (datos personales y perfil de ingreso), Mi historia académica, Mi trabajo de grado, Mi práctica | `GET /perfil`, `PUT /perfil/ingreso`, `/historia-academica`, `/trabajo-de-grado`, `/practica` | estudiante |
+| Recuperar contraseña | `GET/POST /olvide-mi-contrasena`, `GET /restablecer-contrasena/{token}`, `POST /restablecer-contrasena` | sin sesión |
+| Perfil de ingreso de un estudiante | `GET/PUT /estudiantes/{id}/perfil-ingreso` | coordinación |
+| Perfil psicosocial y de salud | `GET/PUT /estudiantes/{id}/perfil-salud` | solo coordinación; cada lectura queda auditada |
+| Usuarios y roles | `GET /admin/usuarios`, `…/crear`, `…/{id}/editar` | coordinación |
+| Cargas desde Excel (estudiantes y Saber Pro) | `GET/POST /admin/cargas`, `GET /admin/cargas/{id}`, `GET /admin/cargas/plantilla/{tipo}` | coordinación |
+| Sincronizaciones con la API institucional | `GET/POST /admin/sincronizaciones`, `POST …/{id}/reintentar` | coordinación |
+| Catálogos (periodos, tipos de solicitud y de experiencia, colegios, empresas) | `GET /admin/catalogos`, `…/{catalogo}/crear`, `…/{catalogo}/{id}/editar` | coordinación |
+| Bitácora de cambios (con el historial de un registro) | `GET /admin/bitacora?tipo=…&registro=…` | coordinación |
+
+## Cobertura de requisitos
+
+Prioridad MoSCoW del documento de análisis: **M** imprescindible, **S** deseable, **C** opcional. Todos están implementados.
+
+| Requisitos | Dónde |
+|---|---|
+| RF-01 a RF-03 (M) acceso, roles y 403 | `LoginController`, `EnsureRole`, `EnsureUserIsActive` (una cuenta desactivada pierde la sesión en su siguiente petición), políticas en `App\Policies` |
+| RF-02 (M) asignar y cambiar el rol | `/admin/usuarios` (`UserAdminController`): alta, cambio de rol y activar o desactivar; nadie se cambia a sí mismo el rol ni se desactiva |
+| RF-04 (S) recuperar contraseña | `/olvide-mi-contrasena`: enlace de un solo uso que caduca a los 60 minutos, respuesta genérica, límite de intentos y bitácora |
+| RF-05 (M) y RF-12 (S) cargas desde Excel | `/admin/cargas`: reporta filas insertadas, actualizadas y rechazadas con el motivo de cada rechazo; plantillas descargables |
+| RF-06, RF-07, RF-08 (M) datos propios, listado y ficha | `/perfil`, `/estudiantes`, `/estudiantes/{id}` |
+| RF-09 (M) y RF-11 (C) perfil de ingreso y hobby | `/perfil` (estudiante) y `/estudiantes/{id}/perfil-ingreso` (coordinación); Saber 11 de 0 a 500 y admisión de 0 a 100 |
+| RF-10 (S) perfil psicosocial y de salud | `/estudiantes/{id}/perfil-salud`: solo Coordinación; la bitácora guarda quién lo leyó o cambió, nunca su contenido; se sirve con `no-store` y no entra en las exportaciones |
+| RF-13 (M) y RF-17 (C) sincronización con la API | `php artisan academico:sincronizar` (diario a las 03:00 si hay API) y `/admin/sincronizaciones` con su registro y reintento |
+| RF-14 a RF-16 (M/S) historia académica y gráficas | `/historia-academica` y la ficha |
+| RF-18 a RF-24 trabajo de grado y práctica | `/trabajos-de-grado/{id}`, `/practicas/{id}` y sus pantallas del estudiante |
+| RF-25 a RF-29 solicitudes | `/solicitudes` (RF-29: avisa al elegir un tipo ya radicado en el periodo y al radicarlo) |
+| RF-30 a RF-33 experiencias | `/experiencias` |
+| RF-34 a RF-37 tutorías, intervenciones y alertas | `/estudiantes/{id}/tutorias`, `…/intervenciones`, `php artisan alertas:evaluar` |
+| RF-38, RF-39 panel y exportación | `/panel`, `/indicadores`, `/estudiantes/exportar` (Excel y PDF) |
+| RF-40 y RNF-07 bitácora de un registro | `/admin/bitacora`: qué cambió, quién y cuándo, con valor anterior y nuevo, filtrable por registro, autor y fechas |
+
+No funcionales: bcrypt y CSRF (RNF-01, RNF-03); HTTPS obligatorio en producción (RNF-02); autorización validada en el servidor en cada petición, con políticas y el middleware `role` (RNF-04), y además cabeceras de seguridad con CSP; privacidad del perfil de salud (RNF-05); bitácora de cada alta, cambio y baja con valor anterior y nuevo (RNF-07); historial por periodo que no se sobrescribe (RNF-08); formularios que validan en servidor y conservan lo escrito (RNF-10); accesibilidad verificada con axe en WCAG 2.1 A/AA, tema claro y oscuro (RNF-11; la navegación solo con teclado, RNF-12, no tiene prueba automática); sin desplazamiento horizontal a 360, 768 y 1280 px, probado con datos extremos en las pantallas de administración, perfil de ingreso y perfil de salud (RNF-13); listados paginados y sin consultas N+1, con 500 estudiantes la pantalla más lenta responde en 44 ms (RNF-14, RNF-15); Pint sin errores (RNF-16); borrado lógico del historial del estudiante (RNF-19); interfaz en español con fechas dd/mm/aaaa (RNF-20).
 
 **Quién ve la información de un estudiante.** Coordinación ve a todos y cada estudiante ve la suya. Un profesor solo ve a quienes aceptaron su solicitud de tutoría: la envía desde «Solicitar tutoría», el estudiante la acepta o rechaza en «Mi tutor» y puede dejar de compartir cuando quiera. Sin vínculo, el profesor no abre la ficha, ni las solicitudes, experiencias o tutorías del estudiante, ni puede registrar tutorías; al revocarlo pierde el acceso de inmediato, también a las tutorías que él mismo escribió. El vínculo es del periodo vigente (al cambiar de periodo hay que solicitarlo de nuevo) y cada paso queda en `audit_logs`.
 
 ## Stack técnico
 
-- **Backend:** Laravel 10, PHP 8.1
+- **Backend:** Laravel 10, PHP 8.2 o superior
 - **Frontend:** Blade + Tailwind CSS v4 (vía `@tailwindcss/vite`) + Alpine.js; tipografías autoalojadas con Fontsource (Bricolage Grotesque e IBM Plex Sans); iconos con [`mallardduck/blade-lucide-icons`](https://github.com/mallardduck/blade-lucide-icons) y su versión animada (`lucide-wc`)
 - **Base de datos:** PostgreSQL (`pdo_pgsql`)
 - **Build tool:** Vite
@@ -47,9 +81,10 @@ Sistema de seguimiento de trayectorias estudiantiles para un área de coordinaci
 
 ## Requisitos
 
-- PHP ^8.1 con Composer y la extensión `pdo_pgsql`
+- PHP ^8.2 con Composer y la extensión `pdo_pgsql` (8.2 es lo que exigen las dependencias del `composer.lock`; con 8.1 `composer install` falla)
 - PostgreSQL en ejecución (por ejemplo `brew install postgresql`)
-- `upload_max_filesize` ≥ 5M y `post_max_size` ≥ 26M en `php.ini` (los soportes de solicitudes admiten hasta 5 archivos de 5 MB; con el valor por defecto de 2M el servidor rechaza los archivos grandes con un 413)
+- `upload_max_filesize` ≥ 5M y `post_max_size` ≥ 26M en `php.ini` (los soportes de solicitudes admiten hasta 5 archivos de 5 MB y las cargas de Excel hasta 5 MB; con el valor por defecto de 2M el servidor rechaza los archivos grandes con un 413)
+- Extensiones `gd` y `zip` (exportar a Excel y PDF y leer cargas de Excel)
 - Node.js con npm
 - Copia local de `mokup/trayectoria-estudiantil.pen` (el diseño «El hilo» en Pencil) si necesitas consultar el diseño original (la carpeta `mokup/` está en `.gitignore`, no forma parte del repositorio)
 
@@ -65,7 +100,7 @@ php artisan key:generate
 createdb trayectoria_estudiantil
 createdb trayectoria_estudiantil_test
 # Ajusta DB_USERNAME (y DB_PASSWORD si aplica) en .env; en macOS con Homebrew suele ser tu usuario del sistema
-php artisan migrate --seed
+php artisan migrate --seed     # en local trae la demostración; en producción NO (ver «Puesta en producción»)
 ```
 
 Usuarios demo (contraseña `password`): `coordinacion@unal.edu.co`, `profesor@unal.edu.co` (sin tutorados: sirve para probar «Solicitar tutoría»), `profesor2@unal.edu.co` (Carlos Pineda, con 5 tutorados) y `estudiante@unal.edu.co`. El antiguo `tutor@unal.edu.co` pasó a ser `profesor2@`: tras actualizar, ejecute `php artisan migrate:fresh --seed`.
@@ -77,6 +112,89 @@ php artisan serve
 npm run dev
 ```
 
+## Configuración
+
+Variables de `.env` (valores de ejemplo en `.env.example`):
+
+| Variable | Para qué |
+|---|---|
+| `MAIL_MAILER` | Por defecto `log`: el correo de recuperación de contraseña queda en `storage/logs/laravel.log`. Para enviarlo de verdad, configure SMTP. |
+| `INSTITUTIONAL_API_URL`, `INSTITUTIONAL_API_TOKEN` | API institucional de historia académica (RF-13): la URL es la dirección **completa** del servicio y el token es opcional. Sin URL, la sincronización queda registrada como error y no corre sola. Ajustes: `INSTITUTIONAL_API_TIMEOUT` (10 s) y `INSTITUTIONAL_API_RETRIES` (2 reintentos ante fallas de conexión o 5xx). |
+| `FORCE_HTTPS`, `TRUSTED_PROXIES` | HTTPS obligatorio (RNF-02): se activa solo con `APP_ENV=production`. Si un proxy termina TLS, declárelo en `TRUSTED_PROXIES` (`*` o una lista de IP) para que se crea su cabecera `X-Forwarded-Proto`. |
+
+**Contrato de la API institucional.** Una sola consulta `GET` a la dirección completa de `INSTITUTIONAL_API_URL` devuelve a **todos** los estudiantes. No trae periodo (es la foto de hoy) y entrega los números como texto:
+
+```
+200 {"data": [{"NOMBRE_LEGAL": "…", "APELLIDO1_LEGAL": "…", "APELLIDO2_LEGAL": "…", "DOCUMENTO": "1088000001",
+               "PAPA": "3.85", "PROMEDIO_ACTUAL": "4.10", "CUPO_CREDITOS": 18, "PORCENTAJE_AVANCE": "60.00", "CANTIDAD_MATRICULAS": "6"}]}
+```
+
+Cómo se usa: los estudiantes se cruzan **por documento** (sin espacios, puntos ni guiones) con los del programa; la foto se guarda en el periodo que cubre la fecha de hoy; los créditos cursados se derivan del porcentaje de avance y del total del plan (160). Los que solo están en la API **no se crean** (cárguelos antes con «Cargas desde Excel») y los nombres de la API nunca se guardan. Cada corrida deja en el registro un resumen: `API: N estudiantes · Programa: M · Coinciden: K · Solo en la API: … · Solo en el programa: …`. Si ningún documento coincide, la corrida queda como error.
+
+**Primera carga de los estudiantes reales (paso a paso).** La API entrega el desempeño académico pero **no** el código, el correo ni la cohorte, así que primero se cargan los estudiantes y después la API los completa:
+
+1. Entre como Coordinación a «Cargas desde Excel» y descargue la plantilla de **Estudiantes**. La hoja «Instrucciones» explica cada columna.
+2. Llene una fila por estudiante con los datos del listado oficial del programa. Son obligatorios `documento`, `codigo`, `nombre`, `correo` y `cohorte`; el documento debe ser **el mismo** que usa la API (se comparan sin espacios, puntos ni guiones).
+3. **Borre la fila 2** (es un ejemplo con datos inventados). Si se sube intacta, se rechaza y no crea nada.
+4. Suba el archivo (`.xlsx`, hasta 5 MB y 2000 filas). El reporte dice cuántas filas se insertaron, actualizaron y rechazaron, y el motivo de cada rechazo. Corrija solo las rechazadas y vuelva a subir: cargar el mismo archivo dos veces no duplica a nadie (la llave es el documento).
+5. Las cuentas nuevas no tienen contraseña conocida: cada persona entra con «¿Olvidó su contraseña?» usando su correo, así que **antes** configure el SMTP (`MAIL_*`).
+6. Pulse «Sincronizar ahora» en «Sincronizaciones» (o espere a las 03:00). El resumen debe decir `Coinciden: N` con N igual al número de estudiantes cargados; si dice `Solo en el programa: …`, esos documentos no aparecen en la API.
+
+**API de pruebas.** `tools/mock-api/` imita ese mismo servicio con datos inventados, para desarrollar sin la real. Se arranca en una terminal aparte y **cada consulta que reciba se imprime ahí**: si sincroniza y no aparece nada, la información no está llegando. Para usarla, ponga `INSTITUTIONAL_API_URL=http://127.0.0.1:8002/estudiantes`.
+
+```bash
+php -S 127.0.0.1:8002 tools/mock-api/server.php          # MOCK_API_DOCUMENTS="doc1,doc2" cambia los documentos que devuelve
+
+php artisan academico:sincronizar --simular     # consulta la API y muestra qué haría; no guarda nada
+php artisan academico:sincronizar               # sincroniza de verdad (también: «Sincronizar ahora» en /admin/sincronizaciones)
+```
+
+Para ensayar errores, añada `?escenario=` a la URL: `vacio` (sin estudiantes), `invalido` (valores fuera de rango y una fila sin documento), `formato` (sin la clave `data`), `500`, `401` o `lento` (tarda 3 s). Atención: la sincronización real **sobrescribe el periodo en curso** de los estudiantes que coincidan; en la base de desarrollo úsela con `--simular` o hágalo en una base de pruebas. Si la API real cambia de contrato, ajuste `InstitutionalApiClient` y `AcademicSync`.
+
+Cada estudiante y periodo tiene **un** registro y la sincronización es idempotente: un periodo cerrado nunca se sobrescribe y el periodo en curso se refresca. Si no hay un periodo que cubra la fecha de hoy, la corrida queda como error: créelo en «Catálogos».
+
+## Puesta en producción
+
+Lista de pasos y de verificaciones para un servidor real. Todo lo marcado como **por defecto** ya funciona solo con `APP_ENV=production`; se ensayó en una copia limpia (`composer install --no-dev`, base vacía, cachés de producción).
+
+```bash
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build                 # public/build se sirve compilado
+cp .env.example .env && php artisan key:generate     # luego edite el .env (tabla de abajo)
+php artisan migrate --force
+php artisan db:seed --force             # en producción siembra SOLO los catálogos reales (periodos, tipos); no crea cuentas
+php artisan coordinacion:crear nombre@unal.edu.co --nombre="Nombre Apellido"   # la primera cuenta; pide la contraseña sin mostrarla
+php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan event:cache
+php artisan storage:link
+```
+
+`php artisan db:seed` **nunca** ejecuta la demostración en producción (`DemoSeeder` se niega y lo dice): sus cuentas tienen la contraseña `password`. Las demás cuentas se crean desde «Usuarios y roles» o con una carga de Excel. Tras cambiar el `.env`, vuelva a correr `config:cache`.
+
+**Variables que debe fijar** (además de la base de datos):
+
+| Variable | Valor en producción |
+|---|---|
+| `APP_ENV`, `APP_DEBUG` | `production` y `false` (con `true` la página de error muestra rutas y variables) |
+| `APP_URL` | La dirección pública con `https://`. Las redirecciones a HTTPS usan este host, nunca el de la cabecera `Host`. |
+| `TRUSTED_PROXIES` | Si un proxy o balanceador termina TLS: `*` o la lista de sus IP. Sin esto, la aplicación no cree `X-Forwarded-Proto` y redirige en bucle. |
+| `MAIL_MAILER` y `MAIL_*` | SMTP real. Con `log` el correo de recuperación de contraseña solo queda en el registro y nadie lo recibe. |
+| `LOG_CHANNEL` | `daily` (rota archivos; con `single` el registro crece sin límite) |
+| `INSTITUTIONAL_API_URL` (+ `TOKEN` si lo piden) | Opcional. Sin URL no hay sincronización automática. |
+
+**Por defecto en producción** (no hace falta configurarlo): HTTPS obligatorio con HSTS (`FORCE_HTTPS`), cookie de sesión `Secure` (`SESSION_SECURE_COOKIE`), cabeceras de seguridad y CSP. Para apagar una a propósito use `false` explícito.
+
+**Periodos académicos.** El sembrado crea los periodos 2019-1 a 2030-2 con fechas de referencia (1/feb–15/jun y 1/ago–15/dic); ajústelas o cree los siguientes en «Catálogos». Es importante mantenerlos al día: la sincronización diaria guarda la foto en el periodo que cubre **hoy** y, si el último ya terminó y no hay otro por venir, la corrida queda como «parcial» con un aviso que dice cuál crear (lo cerrado nunca se modifica). Para añadir periodos a una base ya instalada: `php artisan db:seed --class=CatalogSeeder --force` (no duplica nada).
+
+**Tareas programadas.** Laravel necesita que el sistema lo despierte cada minuto; sin esta línea de `crontab` NO corren ni las alertas (06:00) ni la sincronización (03:00):
+
+```
+* * * * * cd /ruta/al/proyecto && php artisan schedule:run >> /dev/null 2>&1
+```
+
+**Respaldos.** Respalde dos cosas: la base de datos (`pg_dump`) y `storage/app` (adjuntos de solicitudes y cargas). La bitácora (`audit_logs`) vive en la base. Pruebe una restauración antes de depender de ella.
+
+**Antes de abrir a los usuarios**, compruebe: (1) `php artisan about` dice `Environment production` y `Debug Mode OFF`; (2) entrar por `http://` redirige a `https://`; (3) `php artisan schedule:list` muestra `alertas:evaluar` y, si hay API, `academico:sincronizar`; (4) `php artisan academico:sincronizar --simular` y `php artisan alertas:evaluar --simular` corren sin escribir nada; (5) la primera cuenta entra y las de demostración no existen.
+
 ## Comandos
 
 ```bash
@@ -87,10 +205,17 @@ php artisan test                       # suite completa (usa la base trayectoria
 php artisan test --filter=LoginTest    # una sola clase de test
 php artisan test tests/Feature/StudentTest.php::test_student_show_renders_profile_regardless_of_id
 
+# Estilo (RNF-16) y tareas del sistema
+./vendor/bin/pint --test               # sin errores; sin --test aplica los arreglos
+php artisan alertas:evaluar            # reglas de alertas tempranas (RF-37); --simular solo muestra
+php artisan academico:sincronizar      # historia académica desde la API (RF-13); --estudiante=DOCUMENTO, --simular
+php artisan coordinacion:crear CORREO  # primera cuenta de Coordinación en una instalación nueva (--nombre, --password o --generar)
+
 # Frontend (Tailwind v4 vía @tailwindcss/vite)
 npm install
 npm run dev                            # servidor de Vite con recarga en caliente (crea public/hot)
 npm run build                          # build de producción -> public/build
+npm run test:e2e                       # auditoría de accesibilidad (axe) y pruebas de íconos en Playwright; ver tests/e2e
 
 # Servidor local
 php artisan serve
@@ -113,6 +238,17 @@ Una regla que no es obvia leyendo un solo archivo: cualquier clase de Tailwind q
 
 El `style=` inline está prohibido salvo para valores por fila que el scanner estático de Tailwind no puede expresar como clase (alturas de barras de gráficos, anchos de barras de progreso y posiciones en % de los puntos del mapa de cohortes y de los nodos del recorrido).
 
+## Seguridad de las dependencias
+
+`composer audit` marca 5 avisos en `laravel/framework` 10.50.5 y `npm audit` 2 en `vite`/`esbuild`. **Laravel 10 ya no recibe parches de seguridad**, por eso esos avisos solo tienen arreglo en Laravel 12 o superior (que exige PHP ≥ 8.2). Ninguno afecta a esta aplicación tal como está construida:
+
+- *CRLF en la regla `email`*: solo importaría al enviar correo a una dirección escrita por un atacante; aquí el único correo (recuperación de contraseña) va a la dirección ya registrada de una cuenta activa.
+- *Página de depuración con XSS*: exige `APP_DEBUG=true`; por defecto es `false`.
+- *URLs firmadas y `Concurrency`*: no se usan.
+- *`vite`/`esbuild`*: afectan solo al servidor de desarrollo (`npm run dev`), no al sitio compilado.
+
+El CI los informa sin bloquear los PR. **Recomendación:** planear la migración a Laravel 12 como un trabajo aparte (cambia la versión mínima de PHP y toca el esqueleto de la aplicación). Mientras tanto no exponga `npm run dev` fuera de su máquina.
+
 ## Convención de commits
 
 Se usa [Conventional Commits](https://www.conventionalcommits.org/) con scope obligatorio:
@@ -128,3 +264,4 @@ type(scope): descripción breve en español, en minúsculas
 ## Documentación adicional
 
 - [`CLAUDE.md`](./CLAUDE.md) — guía de arquitectura y convenciones para trabajar en el repo
+- `.github/workflows/ci.yml` — integración continua: Pint, build y pruebas en cada PR, y auditoría de dependencias informativa

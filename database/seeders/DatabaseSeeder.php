@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call([CatalogSeeder::class, DemoSeeder::class]);
+        // Los catálogos reales siempre; la demostración (cuentas con contraseña conocida y datos de ejemplo) nunca en producción.
+        $this->call(app()->environment('production') ? [CatalogSeeder::class] : [CatalogSeeder::class, DemoSeeder::class]);
     }
 }
