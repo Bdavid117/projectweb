@@ -192,6 +192,7 @@ class ProgramMetrics
             ->select('students.id as student_id', 'students.cohorte', 'students.codigo', 'students.estado', 'users.name', 'academic_records.porcentaje_avance', 'academic_records.papa')
             ->orderBy('students.cohorte')
             ->orderBy('users.name')
+            ->orderBy('students.id')
             ->get();
 
         // Una fila por año de ingreso: la cohorte «2021-2» y la «2021-1» comparten fila.

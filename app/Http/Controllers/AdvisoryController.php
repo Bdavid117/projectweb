@@ -45,6 +45,7 @@ class AdvisoryController extends Controller
             ->when($filters['alertas'] === 'con', fn ($q) => $q->whereHas('alerts', fn ($a) => $a->where('atendida', false)))
             ->when($filters['alertas'] === 'sin', fn ($q) => $q->whereDoesntHave('alerts', fn ($a) => $a->where('atendida', false)))
             ->orderBy('users.name')
+            ->orderBy('students.id')
             ->paginate(config('program.page_size'))
             ->withQueryString();
 
@@ -79,7 +80,7 @@ class AdvisoryController extends Controller
         [$alert, $tone] = match (true) {
             $open > 0 => [$open.' '.($open === 1 ? 'alerta abierta' : 'alertas abiertas'), 'warning'],
             $last === null => ['Sin tutorías', 'warning'],
-            $last->lt(now()->subDays(90)) => ['Sin tutoría reciente', 'warning'],
+            $last->diffInDays(today(), false) > (int) config('program.tutorship_stale_days') => ['Sin tutoría reciente', 'warning'],
             default => ['Sin alertas', 'success'],
         };
 

@@ -12,6 +12,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * RF-13 y RF-17: trae de la API institucional la historia académica y la guarda como UN registro por estudiante y periodo
@@ -51,6 +52,11 @@ class AcademicSync
             [$written, $state, $message] = $this->process($this->api->snapshot(), $term, $only, $dryRun);
         } catch (SyncException $e) {
             [$written, $state, $message] = [0, 'error', $e->getMessage()];
+        } catch (Throwable $e) {
+            // Cualquier otro fallo (la base, la memoria, una corrida que se cruza con otra) también deja su registro; el detalle técnico va al
+            // registro de la aplicación y no a la pantalla.
+            report($e);
+            [$written, $state, $message] = [0, 'error', 'Error inesperado durante la sincronización; el detalle quedó en el registro de la aplicación.'];
         }
 
         $log->registros = $written;

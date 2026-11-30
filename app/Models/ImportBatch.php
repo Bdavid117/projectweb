@@ -19,6 +19,12 @@ class ImportBatch extends Model
         return is_array($decoded['rechazos'] ?? null) ? $decoded['rechazos'] : [];
     }
 
+    /** Filas que se dejaron pasar a propósito (por ejemplo, de otro plan): no son errores. */
+    public function skipped(): int
+    {
+        return (int) (json_decode((string) $this->log, true)['omitidas'] ?? 0);
+    }
+
     /** True si hubo más rechazos que los que se guardaron en el detalle. */
     public function rejectionsTruncated(): bool
     {

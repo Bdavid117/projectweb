@@ -56,7 +56,7 @@ class StudentDashboard
     {
         $internshipState = match (true) {
             $internship === null => 'pending',
-            $internship->fecha_fin === null || $internship->fecha_fin->isFuture() => 'current',
+            ! $internship->isFinished() => 'current',
             default => 'done',
         };
         $thesisState = match (true) {

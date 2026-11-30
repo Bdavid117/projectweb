@@ -51,8 +51,9 @@ class Internship extends Model
         return $this->hasMany(InternshipFollowUp::class);
     }
 
+    /** Terminó antes de hoy: durante su último día todavía está en curso (así la cuenta también la métrica del programa, `fecha_fin >= hoy`). */
     public function isFinished(): bool
     {
-        return (bool) $this->fecha_fin?->isPast();
+        return $this->fecha_fin !== null && $this->fecha_fin->lt(today());
     }
 }

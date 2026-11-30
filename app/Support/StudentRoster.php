@@ -50,7 +50,8 @@ class StudentRoster
                 ->whereColumn('tutor_assignments.student_id', 'students.id')
                 ->where('tutor_assignments.term_id', $term->id)
                 ->where('tutor_assignments.tutor_id', $filters['tutor'])))
-            ->orderBy('users.name');
+            ->orderBy('users.name')
+            ->orderBy('students.id'); // desempate: con homónimos, OFFSET/chunk no garantizan el mismo orden entre consultas
     }
 
     /**

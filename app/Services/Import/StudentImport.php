@@ -115,8 +115,9 @@ class StudentImport implements ImportType
             throw new RowRejected('Falta el código del plan (COD_PLAN): esta instalación solo carga los planes '.implode(', ', $plans).'.');
         }
 
+        // De otro plan: no es un error de la fila, simplemente no corresponde a este programa. Se omite (y se cuenta aparte) para que no tape los rechazos reales.
         if (! in_array($row['cod_plan'], $plans, true)) {
-            throw new RowRejected("El estudiante es de otro plan (COD_PLAN {$row['cod_plan']}); esta instalación solo carga los planes ".implode(', ', $plans).'.');
+            throw new RowSkipped("El estudiante es de otro plan (COD_PLAN {$row['cod_plan']}); esta instalación solo carga los planes ".implode(', ', $plans).'.');
         }
     }
 
@@ -135,6 +136,11 @@ class StudentImport implements ImportType
         if ($row['periodo_papa'] !== null) {
             $code = TermCode::parse($row['periodo_papa']) ?? throw new RowRejected("El periodo del PAPA «{$row['periodo_papa']}» no tiene el formato AAAA-1 o AAAA-2.");
             $term = AcademicTerm::where('codigo', $code)->first() ?? throw new RowRejected("El periodo {$code} no existe: créelo en «Catálogos» o corrija la fila.");
+
+            // Un registro en un periodo futuro movería el «periodo actual» de toda la aplicación (AcademicTerm::current() toma el último con registros).
+            if ($term->fecha_inicio->gt(today())) {
+                throw new RowRejected("El periodo {$code} todavía no empieza (empieza el {$term->fecha_inicio->format('d/m/Y')}): el PAPA debe ser de un periodo ya iniciado.");
+            }
         } else {
             $term = AcademicTerm::whereDate('fecha_inicio', '<=', today())->orderByDesc('fecha_inicio')->first()
                 ?? throw new RowRejected('No hay un periodo vigente donde guardar el PAPA: indique PERIODO_PAPA o cree el periodo en «Catálogos».');

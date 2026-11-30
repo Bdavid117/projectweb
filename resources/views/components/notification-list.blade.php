@@ -1,4 +1,4 @@
-@props(['items'])
+@props(['items', 'more' => 0])
 
 {{-- Cada aviso lleva la forma de su corriente: círculo (académico), rombo (experiencias), cuadrado (acompañamiento);
      las alertas, un anillo. La forma acompaña al texto, no lo reemplaza. --}}
@@ -24,3 +24,7 @@
         <p class="text-[15px] text-[var(--trz-texto-2)]">No tiene notificaciones pendientes.</p>
     </div>
 @endforelse
+
+@if($more > 0)
+    <p class="border-t border-[var(--trz-linea)] px-[18px] py-3 text-[13px] text-[var(--trz-texto-2)]">Hay {{ $more }} {{ $more === 1 ? 'pendiente más' : 'más pendientes' }} que los mostrados.</p>
+@endif

@@ -13,9 +13,11 @@ class NotificationController extends Controller
     {
         $items = Notifications::for($request->user());
 
+        $total = Notifications::total($request->user());
+
         return response()->json([
-            'count' => count($items),
-            'html' => view('components.notification-list', ['items' => $items])->render(),
+            'count' => $total,
+            'html' => view('components.notification-list', ['items' => $items, 'more' => max(0, $total - count($items))])->render(),
         ]);
     }
 }
