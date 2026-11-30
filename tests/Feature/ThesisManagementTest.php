@@ -51,7 +51,7 @@ class ThesisManagementTest extends TestCase
 
     private function studentWithoutThesis(): Student
     {
-        return Student::whereDoesntHave('theses')->firstOrFail();
+        return Student::whereDoesntHave('theses')->orderBy('id')->firstOrFail();
     }
 
     private function validThesis(array $overrides = []): array

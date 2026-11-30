@@ -9,6 +9,7 @@
     'rows' => 4,
     'readonly' => false,
     'autocomplete' => null,
+    'inputmode' => null,
 ])
 
 {{-- Campo de formulario. El control llena todo el recuadro (con 44 px de alto el toque cae siempre dentro del campo, no en un
@@ -18,6 +19,7 @@
     $isTextarea = $type === 'textarea';
     $isSelect = $type === 'select';
     $current = $type === 'password' ? null : old($name, $value);
+    $current = is_scalar($current) ? $current : null; // un valor en arreglo (`campo[]=x`) no se imprime: rompería la pantalla
     $error = isset($errors) ? $errors->first($name) : null;
     $border = $error ? 'border-[var(--trz-alerta)]' : 'border-[var(--trz-borde-control)] hover:border-[var(--trz-tinta)] focus-within:border-[var(--trz-hilo)]';
     $surface = $readonly ? 'bg-[var(--trz-papel)]' : 'bg-[var(--trz-superficie)]';
@@ -53,7 +55,7 @@
                 <x-ui-icon name="eye-off" class="h-[18px] w-[18px]" x-show="!show" />
             </button>
         @else
-            <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" placeholder="{{ $placeholder }}" value="{{ $current }}" @if($autocomplete) autocomplete="{{ $autocomplete }}" @endif @if($readonly) readonly @endif @if($error) aria-invalid="true" @endif @if($described) aria-describedby="{{ $described }}" @endif class="{{ $control }} h-full {{ $padding }} {{ $date }}" />
+            <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" placeholder="{{ $placeholder }}" value="{{ $current }}" @if($autocomplete) autocomplete="{{ $autocomplete }}" @endif @if($inputmode) inputmode="{{ $inputmode }}" @endif @if($readonly) readonly @endif @if($error) aria-invalid="true" @endif @if($described) aria-describedby="{{ $described }}" @endif class="{{ $control }} h-full {{ $padding }} {{ $date }}" />
         @endif
         @if($hasIcon)
             <x-ui-icon :name="$icon" class="pointer-events-none absolute right-3.5 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-[var(--trz-texto-2)]" />

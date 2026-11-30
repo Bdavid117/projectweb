@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\Role;
 use App\Models\AcademicTerm;
+use App\Models\AuditLog;
 use App\Models\Student;
+use App\Models\User;
 use App\Support\StudentDossier;
 use App\Support\StudentRoster;
 use Database\Seeders\DatabaseSeeder;
@@ -61,7 +63,7 @@ class StudentExportTest extends TestCase
         $term = AcademicTerm::current();
 
         // Coordinación ve a todos; un filtro de estado se respeta.
-        $coord = \App\Models\User::where('email', 'coordinacion@unal.edu.co')->firstOrFail();
+        $coord = User::where('email', 'coordinacion@unal.edu.co')->firstOrFail();
         $all = StudentRoster::rows(StudentRoster::query($coord, StudentRoster::filters(request()), $term), $term);
         $this->assertGreaterThan(1, count($all));
 
@@ -72,7 +74,7 @@ class StudentExportTest extends TestCase
         }
 
         // El profesor con tutorados solo exporta a los suyos (mismo alcance que la pantalla).
-        $tutor = \App\Models\User::where('email', 'profesor2@unal.edu.co')->firstOrFail();
+        $tutor = User::where('email', 'profesor2@unal.edu.co')->firstOrFail();
         $mine = StudentRoster::rows(StudentRoster::query($tutor, ['q' => '', 'cohorte' => '', 'estado' => '', 'tutor' => 0], $term), $term);
         $this->assertNotEmpty($mine);
         $this->assertLessThan(count($all), count($mine));
@@ -116,12 +118,12 @@ class StudentExportTest extends TestCase
         $this->signInSeeded(Role::Coordinacion);
 
         $this->get('/estudiantes/exportar?estado=activo');
-        $log = \App\Models\AuditLog::where('accion', 'exportacion_listado')->firstOrFail();
+        $log = AuditLog::where('accion', 'exportacion_listado')->firstOrFail();
         $this->assertSame('excel', $log->valores_nuevos['formato']);
         $this->assertSame('activo', $log->valores_nuevos['filtros']['estado']);
 
         $this->get('/estudiantes/'.$this->juan()->id.'/exportar?formato=pdf');
-        $ficha = \App\Models\AuditLog::where('accion', 'exportacion_ficha')->firstOrFail();
+        $ficha = AuditLog::where('accion', 'exportacion_ficha')->firstOrFail();
         $this->assertSame('pdf', $ficha->valores_nuevos['formato']);
         $this->assertSame($this->juan()->id, $ficha->auditable_id);
     }

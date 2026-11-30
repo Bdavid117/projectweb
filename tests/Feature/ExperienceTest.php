@@ -56,7 +56,7 @@ class ExperienceTest extends TestCase
         $this->assertSame('Nombre nuevo', $experience->fresh()->nombre);
 
         $this->delete("/experiencias/{$experience->id}")->assertRedirect('/experiencias');
-        $this->assertModelMissing($experience);
+        $this->assertSoftDeleted($experience);
     }
 
     public function test_validation_messages_are_in_spanish(): void
