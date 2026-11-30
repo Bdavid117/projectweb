@@ -40,7 +40,7 @@
                     @enderror
                 </div>
 
-                <p class="text-[15px] leading-snug text-[var(--trz-texto-2)]">La primera fila lleva los encabezados de la plantilla. Cada fila se valida por separado: las correctas se guardan y las que tengan errores se rechazan con su motivo, sin afectar a las demás.</p>
+                <p class="text-[15px] leading-snug text-[var(--trz-texto-2)]">Use la plantilla o suba el reporte institucional «Estudiantes activos» tal como se descarga, con su fila de título: se detectan los encabezados y las columnas que el programa no usa se ignoran. Cada fila se valida por separado: las correctas se guardan y las que tengan errores se rechazan con su motivo, sin afectar a las demás.</p>
 
                 <div><x-button variant="primary" type="submit" icon="upload" class="min-h-12 w-full sm:w-auto" data-busy-label="Procesando…">Cargar archivo</x-button></div>
             </form>

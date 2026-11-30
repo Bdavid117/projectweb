@@ -3,9 +3,12 @@
 namespace App\Services\Import;
 
 use App\Enums\Role;
+use App\Models\AcademicRecord;
+use App\Models\AcademicTerm;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\TermCode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -19,6 +22,13 @@ use Throwable;
  * RF-05: carga masiva de estudiantes. La llave es el documento: si ya existe se actualiza (cohorte, estado, contacto y los
  * datos de la cuenta) y si no se crea la cuenta con su registro de estudiante. Las cuentas nuevas nacen con una contraseña
  * aleatoria que nadie conoce: la persona entra con «¿Olvidó su contraseña?» (RF-04).
+ *
+ * Además de la plantilla, entiende el reporte institucional «Estudiantes activos» (mokup/EstudiantesActivos.xlsx) tal como se descarga:
+ *  - EXPEDIENTE es el código; CONVOCATORIA, la cohorte (APERTURA como respaldo); CORREO, el correo.
+ *  - El nombre viene partido (NOMBRE_LEGAL, APELLIDO1_LEGAL, APELLIDO2_LEGAL) y se junta en «Nombre Apellido1 Apellido2».
+ *  - PAPA, PROM_ACADEMICO_ACTUAL, AVANCE_CARRERA, MATRICULAS y PERIODO_PAPA crean el registro académico de ese periodo si todavía no
+ *    existe; el que ya existe NO se sobrescribe (lo actualiza la sincronización con la API).
+ *  - Las demás columnas (estrato, PBM, acceso, edad, sexo…) no tienen dónde guardarse en el programa: se ignoran.
  */
 class StudentImport implements ImportType
 {
@@ -41,15 +51,24 @@ class StudentImport implements ImportType
     {
         return [
             'documento' => ['required' => true, 'example' => '1088999001', 'help' => 'Llave de la carga: si ya existe, se actualiza.', 'aliases' => ['cedula', 'numero_documento', 'documento_de_identidad']],
-            'codigo' => ['required' => true, 'example' => '2026001', 'help' => 'Código institucional, único.', 'aliases' => ['codigo_estudiante', 'codigo_institucional']],
-            'nombre' => ['required' => true, 'example' => 'Laura Gómez Pardo', 'help' => 'Nombre completo.', 'aliases' => ['nombre_completo', 'nombres']],
+            'codigo' => ['required' => true, 'example' => '2026001', 'help' => 'Código institucional, único.', 'aliases' => ['codigo_estudiante', 'codigo_institucional', 'expediente']],
+            'nombre' => ['required' => true, 'example' => 'Laura Gómez Pardo', 'help' => 'Nombre completo.', 'aliases' => ['nombre_completo', 'nombres'], 'parts' => ['nombre_legal', 'apellido1_legal', 'apellido2_legal']],
             'correo' => ['required' => true, 'example' => 'laura.gomez@unal.edu.co', 'help' => 'Correo institucional, único.', 'aliases' => ['correo_institucional', 'correo_electronico', 'email']],
-            'cohorte' => ['required' => true, 'example' => '2026-1', 'help' => 'AAAA-1 o AAAA-2. Formato de texto.'],
+            'cohorte' => ['required' => true, 'example' => '2026-1', 'help' => 'AAAA-1 o AAAA-2. Formato de texto.', 'aliases' => ['convocatoria', 'periodo_de_ingreso', 'periodo_ingreso']],
             'estado' => ['required' => false, 'example' => 'activo', 'help' => 'activo, en_riesgo, intercambio o egresado. Vacío: activo.'],
             'fecha_ingreso' => ['required' => false, 'example' => '2026-02-03', 'help' => 'AAAA-MM-DD. Vacío: se deriva de la cohorte.', 'aliases' => ['fecha_de_ingreso']],
             'telefono' => ['required' => false, 'example' => '3001234567', 'help' => 'Opcional.', 'aliases' => ['celular']],
             'ciudad' => ['required' => false, 'example' => 'Manizales', 'help' => 'Opcional.'],
             'direccion' => ['required' => false, 'example' => 'Calle 50 # 25-10', 'help' => 'Opcional.'],
+
+            // Del reporte institucional: se leen si vienen y no van en la plantilla.
+            'apertura' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Respaldo de la cohorte cuando CONVOCATORIA no es un periodo.'],
+            'cod_plan' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Código del plan; se usa para filtrar (PROGRAM_PLAN_CODES).', 'aliases' => ['codigo_plan']],
+            'papa' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'PAPA, de 0 a 5.'],
+            'promedio_periodo' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Promedio del periodo, de 0 a 5.', 'aliases' => ['prom_academico_actual', 'promedio_actual', 'promedio_academico_actual']],
+            'porcentaje_avance' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Avance de la carrera, de 0 a 100.', 'aliases' => ['avance_carrera', 'avance']],
+            'numero_matricula' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Número de matrículas.', 'aliases' => ['matriculas', 'cantidad_matriculas', 'numero_de_matriculas']],
+            'periodo_papa' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Periodo al que pertenece el PAPA.', 'aliases' => ['periodo_del_papa']],
         ];
     }
 
@@ -57,6 +76,8 @@ class StudentImport implements ImportType
     {
         $row = $this->normalize($row);
         $this->validate($row);
+        $this->rejectOtherPlans($row);
+        $academic = $this->academicSnapshot($row);
         $this->rejectRepeats($row, $line);
 
         $student = Student::where('documento', $row['documento'])->first();
@@ -71,7 +92,78 @@ class StudentImport implements ImportType
             throw new RowRejected("El correo {$row['correo']} ya pertenece a otra cuenta.");
         }
 
-        return $student ? $this->update($student, $row, $request) : $this->create($row, $request);
+        $result = $student ? $this->update($student, $row, $request) : $this->create($row, $request);
+
+        if ($academic !== null) {
+            // Se consulta (no se usa la relación ya cargada, que puede estar desfasada).
+            $this->saveAcademicRecord(Student::where('documento', $row['documento'])->firstOrFail(), $academic, $request);
+        }
+
+        return $result;
+    }
+
+    /** Con PROGRAM_PLAN_CODES definido solo se cargan los planes de la lista: el reporte puede traer a toda la facultad. */
+    private function rejectOtherPlans(array $row): void
+    {
+        $plans = (array) config('program.import_plan_codes');
+
+        if ($plans === []) {
+            return;
+        }
+
+        if ($row['cod_plan'] === null) {
+            throw new RowRejected('Falta el código del plan (COD_PLAN): esta instalación solo carga los planes '.implode(', ', $plans).'.');
+        }
+
+        if (! in_array($row['cod_plan'], $plans, true)) {
+            throw new RowRejected("El estudiante es de otro plan (COD_PLAN {$row['cod_plan']}); esta instalación solo carga los planes ".implode(', ', $plans).'.');
+        }
+    }
+
+    /**
+     * Datos académicos de la fila listos para guardar, o null si la fila no los trae. Sin PAPA no hay registro (la columna es obligatoria).
+     * El periodo es el de PERIODO_PAPA; sin él, el que cubre hoy. Todo se valida aquí, antes de escribir nada.
+     *
+     * @return array{term: AcademicTerm, values: array<string, mixed>}|null
+     */
+    private function academicSnapshot(array $row): ?array
+    {
+        if ($row['papa'] === null) {
+            return null;
+        }
+
+        if ($row['periodo_papa'] !== null) {
+            $code = TermCode::parse($row['periodo_papa']) ?? throw new RowRejected("El periodo del PAPA «{$row['periodo_papa']}» no tiene el formato AAAA-1 o AAAA-2.");
+            $term = AcademicTerm::where('codigo', $code)->first() ?? throw new RowRejected("El periodo {$code} no existe: créelo en «Catálogos» o corrija la fila.");
+        } else {
+            $term = AcademicTerm::whereDate('fecha_inicio', '<=', today())->orderByDesc('fecha_inicio')->first()
+                ?? throw new RowRejected('No hay un periodo vigente donde guardar el PAPA: indique PERIODO_PAPA o cree el periodo en «Catálogos».');
+        }
+
+        $advance = $row['porcentaje_avance'] === null ? null : round((float) $row['porcentaje_avance'], 2);
+
+        return ['term' => $term, 'values' => array_filter([
+            'papa' => round((float) $row['papa'], 2),
+            'promedio_periodo' => $row['promedio_periodo'] === null ? null : round((float) $row['promedio_periodo'], 2),
+            'porcentaje_avance' => $advance,
+            // El reporte no entrega los créditos cursados: se derivan del avance y del total del plan, igual que en la sincronización.
+            'creditos_cursados' => $advance === null ? null : (int) round($advance / 100 * (int) config('program.total_credits')),
+            'numero_matricula' => $row['numero_matricula'] === null ? null : (int) $row['numero_matricula'],
+        ], fn ($value) => $value !== null)];
+    }
+
+    /** Crea el registro del periodo si no existe; si existe lo deja como está (la sincronización con la API es quien lo actualiza). */
+    private function saveAcademicRecord(Student $student, array $academic, Request $request): void
+    {
+        $exists = AcademicRecord::where('student_id', $student->id)->where('term_id', $academic['term']->id)->exists();
+
+        if ($exists) {
+            return;
+        }
+
+        $record = AcademicRecord::create(['student_id' => $student->id, 'term_id' => $academic['term']->id] + $academic['values']);
+
+        Audit::log($request, $record, 'historia_academica_cargada', [], $academic['values'] + ['periodo' => $academic['term']->codigo]);
     }
 
     private function create(array $row, Request $request): string
@@ -133,6 +225,13 @@ class StudentImport implements ImportType
     private function normalize(array $row): array
     {
         $row['correo'] = isset($row['correo']) ? Str::lower($row['correo']) : null;
+        $row['nombre'] = isset($row['nombre']) ? self::tidyName($row['nombre']) : null;
+        // La cohorte: lo que diga CONVOCATORIA (o «cohorte»), leído como periodo; si no es un periodo, APERTURA. Si ninguno lo es, se deja
+        // el texto original para que el rechazo diga qué se leyó.
+        $row['cohorte'] = TermCode::parse($row['cohorte'] ?? null) ?? TermCode::parse($row['apertura'] ?? null) ?? ($row['cohorte'] ?? null);
+        foreach (['papa', 'promedio_periodo', 'porcentaje_avance'] as $number) {
+            $row[$number] = isset($row[$number]) ? self::number($row[$number]) : null;
+        }
         $row['estado'] = isset($row['estado']) ? SpreadsheetReader::normalize($row['estado']) : null;
         $row['fecha_ingreso'] = isset($row['fecha_ingreso']) ? (self::parseDate($row['fecha_ingreso']) ?? $row['fecha_ingreso']) : null;
 
@@ -153,7 +252,15 @@ class StudentImport implements ImportType
             'telefono' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\s-]+$/'],
             'ciudad' => ['nullable', 'string', 'max:255', ...$text()],
             'direccion' => ['nullable', 'string', 'max:255', ...$text()],
+            'cod_plan' => ['nullable', 'string', 'max:30', ...$text()],
+            'papa' => ['nullable', 'numeric', 'between:0,5'],
+            'promedio_periodo' => ['nullable', 'numeric', 'between:0,5'],
+            'porcentaje_avance' => ['nullable', 'numeric', 'between:0,100'],
+            'numero_matricula' => ['nullable', 'integer', 'between:0,40'],
         ], [
+            'numeric' => ':attribute debe ser un número.',
+            'integer' => ':attribute debe ser un número entero.',
+            'between' => ':attribute debe estar entre :min y :max.',
             'required' => 'Falta :attribute.',
             'max' => ':attribute es demasiado largo (máximo :max caracteres).',
             'email' => ':attribute no es un correo válido.',
@@ -167,7 +274,9 @@ class StudentImport implements ImportType
         ], [
             'documento' => 'el documento', 'codigo' => 'el código', 'nombre' => 'el nombre', 'correo' => 'el correo',
             'cohorte' => 'la cohorte', 'estado' => 'el estado', 'fecha_ingreso' => 'la fecha de ingreso',
-            'telefono' => 'el teléfono', 'ciudad' => 'la ciudad', 'direccion' => 'la dirección',
+            'telefono' => 'el teléfono', 'ciudad' => 'la ciudad', 'direccion' => 'la dirección', 'cod_plan' => 'el código del plan',
+            'papa' => 'el PAPA', 'promedio_periodo' => 'el promedio del periodo', 'porcentaje_avance' => 'el avance de la carrera',
+            'numero_matricula' => 'el número de matrículas',
         ]);
 
         if ($validator->fails()) {
@@ -186,6 +295,36 @@ class StudentImport implements ImportType
         foreach (['documento', 'codigo', 'correo'] as $field) {
             $this->seen[$field][$row[$field]] = $line;
         }
+    }
+
+    /**
+     * El reporte trae los nombres en MAYÚSCULAS («JUAN SEBASTIAN»): se pasan a «Juan Sebastian», con «de», «del», «la», «las», «los», «y» y «e»
+     * en minúscula salvo al principio. Un nombre que ya trae minúsculas se deja como está.
+     */
+    public static function tidyName(string $name): string
+    {
+        if ($name !== mb_strtoupper($name)) {
+            return $name;
+        }
+
+        $title = (string) preg_replace_callback('/(^|[\s\'’\-])(\p{L})/u', fn (array $m) => $m[1].mb_strtoupper($m[2]), mb_strtolower($name));
+        $words = explode(' ', $title);
+
+        foreach ($words as $i => $word) {
+            if ($i > 0 && in_array(mb_strtolower($word), ['de', 'del', 'la', 'las', 'los', 'y', 'e'], true)) {
+                $words[$i] = mb_strtolower($word);
+            }
+        }
+
+        return implode(' ', $words);
+    }
+
+    /** «3,85», «60,5 %» o «60.5» → «3.85», «60.5», «60.5». Lo que no es un número se devuelve igual para que la validación lo rechace. */
+    private static function number(string $text): string
+    {
+        $clean = str_replace(',', '.', trim(str_replace('%', '', $text)));
+
+        return is_numeric($clean) ? $clean : $text;
     }
 
     /** Excel entrega las fechas como número de serie; también se aceptan AAAA-MM-DD y DD/MM/AAAA. */
