@@ -29,6 +29,8 @@ class ProfileController extends Controller
             'profile' => $profileData,
             'student' => $user->student ? StudentProfile::header($user->student) : null,
             'contact' => $user->student,
+            'admission' => $user->student?->admissionProfile,
+            'schools' => AdmissionProfileController::schools(),
         ]);
     }
 

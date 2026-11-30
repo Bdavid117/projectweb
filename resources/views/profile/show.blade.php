@@ -3,6 +3,7 @@
         <x-page-header title="Mi perfil" subtitle="Sus datos personales y de contacto, y su situación académica." />
 
         <div class="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_440px]">
+            <div class="flex min-w-0 flex-col gap-14">
             <form method="POST" action="{{ route('profile.update') }}" class="flex flex-col gap-6">
                 @csrf
                 @method('PUT')
@@ -14,6 +15,7 @@
                 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     <x-form-field label="Nombre completo *" name="name" autocomplete="name" :value="$profile['name']" />
                     <x-form-field label="Correo electrónico *" name="email" type="email" autocomplete="email" :value="$profile['email']" />
+                    <x-form-field label="Contraseña actual" name="current_password" type="password" autocomplete="current-password" help="Solo si cambia su correo de acceso." />
                     <x-form-field label="Teléfono" name="telefono" autocomplete="tel" :value="$contact?->telefono" placeholder="Ej. 300 123 4567" />
                     <x-form-field label="Ciudad" name="ciudad" autocomplete="address-level2" :value="$contact?->ciudad" placeholder="Ej. Manizales" />
                 </div>
@@ -32,6 +34,22 @@
 
                 <div><x-button variant="primary" type="submit" class="min-h-12 w-full sm:w-[220px]">Guardar cambios</x-button></div>
             </form>
+
+            @if($student)
+                <form method="POST" action="{{ route('profile.admission') }}" class="flex flex-col gap-6" aria-labelledby="ingreso-titulo">
+                    @csrf
+                    @method('PUT')
+                    <div class="flex flex-col gap-1.5">
+                        <h2 id="ingreso-titulo" class="text-[22px] font-semibold text-[var(--trz-tinta)] sm:text-[26px]">Perfil de ingreso</h2>
+                        <p class="text-[15px] text-[var(--trz-texto-2)]">Su colegio de procedencia, sus puntajes de ingreso y su hobby. Todos los campos son opcionales y cada cambio queda en la bitácora.</p>
+                    </div>
+
+                    @include('admission.fields', ['profile' => $admission, 'schools' => $schools])
+
+                    <div><x-button variant="primary" type="submit" class="min-h-12 w-full sm:w-[220px]">Guardar perfil de ingreso</x-button></div>
+                </form>
+            @endif
+            </div>
 
             <aside class="flex flex-col gap-10">
                 @if($student)

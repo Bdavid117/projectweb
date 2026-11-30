@@ -90,11 +90,32 @@
                         </dl>
                     </x-section>
 
+                    <x-section title="Perfil de ingreso">
+                        @if($admission['registered'])
+                            <dl class="flex flex-col border-t border-[var(--trz-linea)]">
+                                @foreach($admission['rows'] as [$label, $value])
+                                    <div class="flex items-baseline justify-between gap-4 border-b border-[var(--trz-linea)] py-3">
+                                        <dt class="shrink-0 text-sm text-[var(--trz-texto-2)]">{{ $label }}</dt>
+                                        <dd class="min-w-0 text-right text-[15px] font-semibold text-[var(--trz-tinta)] [overflow-wrap:anywhere]">{{ $value }}</dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                        @else
+                            <p class="border-t border-[var(--trz-linea)] pt-3 text-[15px] text-[var(--trz-texto-2)]">Aún sin registrar.</p>
+                        @endif
+                        @if($admission['editUrl'])
+                            <x-link-arrow :href="$admission['editUrl']" class="mt-3">{{ $admission['registered'] ? 'Editar perfil de ingreso' : 'Registrar perfil de ingreso' }}</x-link-arrow>
+                        @endif
+                    </x-section>
+
                     <div class="flex items-start gap-3.5 rounded-[var(--radius-lg)] bg-[var(--trz-brote-fondo)] p-4">
                         <x-ui-icon name="lock" class="mt-0.5 h-5 w-5 shrink-0 text-[var(--trz-brote)]" />
                         <div class="flex flex-col gap-1">
                             <p class="text-[15px] font-bold text-[var(--trz-tinta)]">Información restringida</p>
                             <p class="text-sm leading-relaxed text-[var(--trz-texto-2)]">El perfil psicosocial y de salud solo es visible para Coordinación. Cada consulta queda auditada.</p>
+                            @if($healthUrl)
+                                <x-link-arrow :href="$healthUrl" class="mt-1.5">Abrir perfil psicosocial y de salud</x-link-arrow>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -132,6 +153,32 @@
                         </div>
                     @endif
                 </x-section>
+
+                <div class="mt-10">
+                    <x-section title="Resultados Saber Pro" note="Cargados por Coordinación desde Excel, con su fecha de presentación.">
+                        @if(empty($saberPro))
+                            <p class="border-t border-[var(--trz-linea)] pt-3 text-[15px] text-[var(--trz-texto-2)]">Aún sin resultados registrados.</p>
+                        @else
+                            <ul class="flex flex-col border-t border-[var(--trz-linea)]">
+                                @foreach($saberPro as $result)
+                                    <li class="flex flex-col gap-1.5 border-b border-[var(--trz-linea)] py-3.5">
+                                        <span class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                                            <span class="text-[15px] font-semibold text-[var(--trz-tinta)]">Presentada el {{ $result['date'] }}</span>
+                                            <span class="text-[15px] text-[var(--trz-texto-2)]">Puntaje global <span class="font-semibold text-[var(--trz-tinta)]">{{ $result['global'] }}</span></span>
+                                        </span>
+                                        @if($result['modules'])
+                                            <span class="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-[var(--trz-texto-2)]">
+                                                @foreach($result['modules'] as [$module, $score])
+                                                    <span>{{ $module }}: <span class="font-semibold text-[var(--trz-tinta)]">{{ $score }}</span></span>
+                                                @endforeach
+                                            </span>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </x-section>
+                </div>
             </div>
 
             {{-- Experiencias --}}

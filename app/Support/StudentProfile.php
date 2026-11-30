@@ -8,6 +8,7 @@ use App\Models\AcademicTerm;
 use App\Models\CommitteeRequest;
 use App\Models\Internship;
 use App\Models\Intervention;
+use App\Models\SaberProResult;
 use App\Models\Student;
 use App\Models\Thesis;
 use App\Models\User;
@@ -80,6 +81,9 @@ class StudentProfile
                 'advance' => (int) round((float) $r->porcentaje_avance),
             ])->all(),
             'timeline' => self::timeline($student),
+            'saberPro' => self::saberPro($student),
+            'admission' => self::admission($student, $viewer),
+            'healthUrl' => $viewer?->role === Role::Coordinacion ? route('health.show', $student) : null,
             'theses' => self::theses($student, $viewer),
             'internships' => self::internships($student, $viewer),
             'requests' => self::requests($student),
@@ -112,6 +116,46 @@ class StudentProfile
                 'result' => $i->resultado,
                 'closeUrl' => $i->isAbierta() && $viewer && $viewer->can('update', $i) ? route('interventions.close', $i) : null,
             ])->all(),
+        ];
+    }
+
+    /**
+     * RF-12: resultados de Saber Pro del estudiante, del más reciente al más antiguo, cada uno con su fecha de presentación.
+     *
+     * @return list<array{date: string, global: string, modules: list<array{0: string, 1: string}>}>
+     */
+    private static function saberPro(Student $student): array
+    {
+        return $student->saberProResults()->orderByDesc('fecha_presentacion')->orderByDesc('id')->get()
+            ->map(fn (SaberProResult $result) => [
+                'date' => Labels::date($result->fecha_presentacion),
+                'global' => Labels::decimal($result->puntaje_global, 0),
+                'modules' => collect($result->resultados_json ?? [])
+                    ->map(fn ($score, $key) => [SaberProResult::MODULES[$key] ?? ucfirst(str_replace('_', ' ', (string) $key)), Labels::decimal($score, 0)])
+                    ->values()->all(),
+            ])->all();
+    }
+
+    /**
+     * RF-09 y RF-11: perfil de ingreso para la pestaña General. Lo ven quienes ven la ficha; solo Coordinación lo edita desde aquí.
+     *
+     * @return array{registered: bool, rows: list<array{0: string, 1: string}>, editUrl: ?string}
+     */
+    private static function admission(Student $student, ?User $viewer): array
+    {
+        $profile = $student->admissionProfile()->with('school')->first();
+
+        return [
+            'registered' => $profile !== null,
+            'rows' => $profile === null ? [] : [
+                ['Colegio', $profile->school?->nombre ?? '—'],
+                ['Carácter', $profile->school?->caracterLabel() ?? '—'],
+                ['Municipio', $profile->school?->municipio ?? '—'],
+                ['Puntaje Saber 11', Labels::decimal($profile->puntaje_saber11)],
+                ['Puntaje de admisión', Labels::decimal($profile->puntaje_admision)],
+                ['Hobby formal', $profile->hobby_formal ?? '—'],
+            ],
+            'editUrl' => $viewer?->role === Role::Coordinacion ? route('admission.edit', $student) : null,
         ];
     }
 

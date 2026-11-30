@@ -89,6 +89,16 @@ class Labels
         return $value === null || $value === '' ? '—' : number_format((float) $value, $digits, ',', '.');
     }
 
+    /** Número para un campo de formulario: con coma decimal y sin ceros sobrantes (78.40 → 78,4); vacío si no hay dato. */
+    public static function decimalInput(float|int|string|null $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        return rtrim(rtrim(number_format((float) $value, 2, ',', ''), '0'), ',');
+    }
+
     public static function bytes(int $bytes): string
     {
         return $bytes < 1048576
