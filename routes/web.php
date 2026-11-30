@@ -16,6 +16,7 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\MyTutorController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PanelController;
+use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\StudentController;
@@ -42,6 +43,12 @@ Route::redirect('/', '/panel');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login.show');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:5,1')->name('login.store');
+
+    // RF-04: recuperar la contraseña. Su propio prefijo de límite: no comparte intentos con el login.
+    Route::get('/olvide-mi-contrasena', [PasswordRecoveryController::class, 'request'])->name('password.request');
+    Route::post('/olvide-mi-contrasena', [PasswordRecoveryController::class, 'email'])->middleware('throttle:5,1,recuperacion')->name('password.email');
+    Route::get('/restablecer-contrasena/{token}', [PasswordRecoveryController::class, 'resetForm'])->name('password.reset');
+    Route::post('/restablecer-contrasena', [PasswordRecoveryController::class, 'reset'])->middleware('throttle:5,1,recuperacion')->name('password.update');
 });
 
 Route::middleware(['auth', 'active'])->group(function () {
