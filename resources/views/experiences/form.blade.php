@@ -1,5 +1,5 @@
 @php($editing = $experience !== null)
-<x-layouts.app :user="$user" :nav-groups="$navGroups" title="{{ $editing ? 'Editar experiencia' : 'Registrar experiencia' }} · Trayectoria Estudiantil">
+<x-layouts.app :user="$user" :nav-groups="$navGroups" :title="($editing ? 'Editar experiencia' : 'Registrar experiencia').' · Trayectoria Estudiantil'">
     <x-page>
         <x-page-header :title="$editing ? 'Editar experiencia' : 'Registrar experiencia'" subtitle="Quedará pendiente hasta que Coordinación la valide; una experiencia validada ya no puede modificarla el estudiante. Si la rechazan, al corregirla vuelve a quedar pendiente." :back="route('experiencias.index')" back-label="Experiencias" />
 
@@ -37,8 +37,8 @@
                     <x-form-field label="Descripción" name="descripcion" type="textarea" :rows="4" :value="$experience?->descripcion" placeholder="Describa la experiencia formativa…" />
 
                     <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                        <x-form-field label="Fecha de inicio *" name="fecha_inicio" type="date" :value="$experience?->fecha_inicio?->format('Y-m-d')" />
-                        <x-form-field label="Fecha de fin" name="fecha_fin" type="date" :value="$experience?->fecha_fin?->format('Y-m-d')" help="Déjela vacía si sigue en curso" />
+                        <x-form-field label="Fecha de inicio *" name="fecha_inicio" type="date" icon="calendar" :value="$experience?->fecha_inicio?->format('Y-m-d')" />
+                        <x-form-field label="Fecha de fin" name="fecha_fin" type="date" icon="calendar" :value="$experience?->fecha_fin?->format('Y-m-d')" help="Déjela vacía si sigue en curso" />
                     </div>
 
                     <div x-show="Object.keys(fields()).length" x-cloak class="flex flex-col gap-5 border-t border-[var(--trz-linea)] pt-6">
@@ -82,7 +82,7 @@
 
                 @if($editing)
                     <div class="border-t border-[var(--trz-linea)] pt-6">
-                        <x-confirm title="¿Eliminar esta experiencia?" text="Se borrará «{{ $experience->nombre }}» de su historial. Esta acción no se puede deshacer." confirm="Eliminar experiencia" trigger="Eliminar experiencia" :action="route('experiencias.destroy', $experience)" />
+                        <x-confirm title="¿Eliminar esta experiencia?" :text="'Se borrará «'.($experience->nombre).'» de su historial. Esta acción no se puede deshacer.'" confirm="Eliminar experiencia" trigger="Eliminar experiencia" :action="route('experiencias.destroy', $experience)" />
                     </div>
                 @endif
             </div>

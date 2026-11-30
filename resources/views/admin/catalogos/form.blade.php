@@ -20,7 +20,7 @@
                                 @endforeach
                             </x-form-field>
                         @elseif($field['type'] === 'date')
-                            <x-form-field :label="$field['label']" :name="$field['name']" type="date" :value="$record?->{$field['name']}?->format('Y-m-d')" :help="$field['help'] ?? null" />
+                            <x-form-field :label="$field['label']" :name="$field['name']" type="date" icon="calendar" :value="$record?->{$field['name']}?->format('Y-m-d')" :help="$field['help'] ?? null" />
                         @else
                             <x-form-field :label="$field['label']" :name="$field['name']" :type="$field['type']" :value="$record?->{$field['name']}" :help="$field['help'] ?? null" autocomplete="off" />
                         @endif

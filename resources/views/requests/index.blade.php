@@ -1,4 +1,4 @@
-<x-layouts.app :user="$user" :nav-groups="$navGroups" title="{{ $title }} · Trayectoria Estudiantil">
+<x-layouts.app :user="$user" :nav-groups="$navGroups" :title="($title).' · Trayectoria Estudiantil'">
     <x-page>
         <x-page-header :title="$title" :subtitle="$subtitle">
             @if($canCreate)
@@ -23,7 +23,8 @@
                 @if($canCreate)<x-button variant="primary" icon="file-plus" :href="route('requests.create')">Nueva solicitud</x-button>@endif
             </x-empty-state>
         @else
-            <table class="hidden w-full text-[15px] md:table">
+            <div class="hidden overflow-x-auto md:block">
+            <table class="w-full text-[15px]">
                 <caption class="sr-only">{{ $title }}</caption>
                 <thead>
                     <tr class="border-b-[1.5px] border-[var(--trz-linea)] text-[13px] font-semibold text-[var(--trz-texto-2)]">
@@ -39,7 +40,7 @@
                     @foreach($requests as $row)
                         <tr class="border-b border-[var(--trz-linea)] hover:bg-[var(--trz-hilo-fondo)]">
                             <td class="py-3.5 pr-4 text-[var(--trz-texto-2)]">{{ $row['date'] }}</td>
-                            @unless($isStudent)<td class="px-4 py-3.5 font-semibold text-[var(--trz-tinta)]">{{ $row['student'] }}</td>@endunless
+                            @unless($isStudent)<td class="px-4 py-3.5 font-semibold text-[var(--trz-tinta)] [overflow-wrap:anywhere]">{{ $row['student'] }}</td>@endunless
                             <td class="px-4 py-3.5 {{ $isStudent ? 'font-semibold text-[var(--trz-tinta)]' : 'text-[var(--trz-tinta)]' }}">{{ $row['type'] }}</td>
                             <td class="whitespace-nowrap px-4 py-3.5 text-[var(--trz-texto-2)]">{{ $row['period'] }}</td>
                             <td class="px-4 py-3.5"><x-status-badge :text="$row['status']" :tone="$row['tone']" /></td>
@@ -48,6 +49,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
 
             <ul class="flex flex-col md:hidden">
                 @foreach($requests as $row)

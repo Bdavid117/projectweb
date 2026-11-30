@@ -1,6 +1,6 @@
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="Registrar práctica · Trayectoria Estudiantil">
     <x-page>
-        <x-page-header title="Registrar práctica" subtitle="La práctica empresarial del estudiante, con su empresa, periodo y profesor asesor." :back="route('students.show', $student['id'])" back-label="{{ $student['name'] }}" />
+        <x-page-header title="Registrar práctica" subtitle="La práctica empresarial del estudiante, con su empresa, periodo y profesor asesor." :back="route('students.show', $student['id'])" :back-label="($student['name'])" />
 
         <div class="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_420px]">
             <form method="POST" action="{{ route('internships.store', $student['id']) }}" class="flex flex-col gap-8">

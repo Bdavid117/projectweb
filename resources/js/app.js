@@ -99,6 +99,7 @@ Alpine.data('cohortMap', (config) => {
         tipos: [...config.tipos],
         shown: config.shown,
         total: config.total,
+        ready: false, // hasta restaurar la vista guardada no se guarda nada: el estado inicial pisaba lo que había que recordar
         k: 1,
         tx: 0,
         ty: 0,
@@ -222,6 +223,7 @@ Alpine.data('cohortMap', (config) => {
             this.apply();
             this.paint();
             this.restore();
+            this.ready = true;
         },
 
         // Un registro por punto, con lo que hace falta para filtrar, agrupar, ordenar y exportar sin volver a medir el DOM.
@@ -247,7 +249,7 @@ Alpine.data('cohortMap', (config) => {
 
         // Al volver de una ficha con «Atrás» o con el enlace del panel, el mapa vuelve a donde se dejó (solo durante esta visita).
         save() {
-            if (!this.W || !this.H) return;
+            if (!this.ready || !this.W || !this.H) return;
             try {
                 window.sessionStorage.setItem('trz-mapa-vista', JSON.stringify({ k: this.k, fx: this.tx / this.W, fy: this.ty / this.H }));
             } catch { /* sin almacenamiento (modo privado): el zoom simplemente no se recuerda */ }
@@ -871,9 +873,10 @@ window.addEventListener('pageshow', (event) => {
 
 // Tras un envío fallido (el servidor devuelve la misma pantalla con errores), el foco va al primer campo con error: quien
 // usa lector de pantalla oye el mensaje (aria-describedby) y quien está en el móvil no tiene que buscarlo.
-const focusFirstError = () => document.querySelector('[aria-invalid="true"]')?.focus();
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', focusFirstError);
-else focusFirstError();
+// Se corre DESPUÉS de arrancar Alpine y se salta los campos que siguen ocultos (un bloque `x-show`/`x-cloak` con el campo con error): `.focus()`
+// sobre un elemento oculto no hace nada y el foco no iba a ninguna parte.
+const focusFirstError = () => [...document.querySelectorAll('[aria-invalid="true"]')].find((field) => field.getClientRects().length > 0)?.focus();
 
 window.Alpine = Alpine;
 Alpine.start();
+Alpine.nextTick(focusFirstError);

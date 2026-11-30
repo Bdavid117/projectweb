@@ -1,4 +1,4 @@
-@props(['kind' => 'historia', 'title', 'text' => null])
+@props(['kind' => 'historia', 'title', 'text' => null, 'level' => 'h2'])
 
 {{-- Estado vacío: un hilo con nodos que esperan un dato, qué falta y, si se puede, cómo empezar (slot). --}}
 @php
@@ -55,7 +55,8 @@
         @endswitch
     </svg>
     <div class="flex flex-col gap-1.5">
-        <h3 class="text-xl font-semibold leading-tight text-[var(--trz-tinta)]">{{ $title }}</h3>
+        @php($tag = in_array($level, ['h2', 'h3', 'h4'], true) ? $level : 'h2')
+        <{{ $tag }} class="text-xl font-semibold leading-tight text-[var(--trz-tinta)]">{{ $title }}</{{ $tag }}>
         @if($text)
             <p class="max-w-[60ch] text-[15px] leading-relaxed text-[var(--trz-texto-2)]">{{ $text }}</p>
         @endif

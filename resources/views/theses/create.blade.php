@@ -1,6 +1,6 @@
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="Registrar trabajo de grado · Trayectoria Estudiantil">
     <x-page>
-        <x-page-header title="Registrar trabajo de grado" subtitle="Al aprobarse la propuesta: modalidad, periodo y director. Queda en estado «{{ $initialStatus }}»." :back="route('students.show', $student['id'])" back-label="{{ $student['name'] }}" />
+        <x-page-header title="Registrar trabajo de grado" :subtitle="'Al aprobarse la propuesta: modalidad, periodo y director. Queda en estado «'.($initialStatus).'».'" :back="route('students.show', $student['id'])" :back-label="($student['name'])" />
 
         <div class="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_420px]">
             <form method="POST" action="{{ route('theses.store', $student['id']) }}" class="flex flex-col gap-6">

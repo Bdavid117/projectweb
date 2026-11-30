@@ -2,7 +2,7 @@
     $isStudent = auth()->user()?->role === \App\Enums\Role::Estudiante;
 @endphp
 
-<x-layouts.app :user="$user" :nav-groups="$navGroups" title="Solicitud {{ $solicitud['number'] }} · Trayectoria Estudiantil">
+<x-layouts.app :user="$user" :nav-groups="$navGroups" :title="'Solicitud '.($solicitud['number']).' · Trayectoria Estudiantil'">
     <x-page>
         <header class="flex flex-col gap-5">
             <x-back-link :href="route('requests.index')">{{ $isStudent ? 'Mis solicitudes' : 'Solicitudes' }}</x-back-link>

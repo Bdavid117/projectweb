@@ -1,7 +1,7 @@
 @php($editing = $tutorship !== null)
-<x-layouts.app :user="$user" :nav-groups="$navGroups" title="{{ $editing ? 'Editar tutoría' : 'Registrar tutoría' }} · Trayectoria Estudiantil">
+<x-layouts.app :user="$user" :nav-groups="$navGroups" :title="($editing ? 'Editar tutoría' : 'Registrar tutoría').' · Trayectoria Estudiantil'">
     <x-page>
-        <x-page-header :title="$editing ? 'Editar tutoría' : 'Registrar tutoría'" :subtitle="'Queda asociada al estudiante y a su tutor, y no podrá editarse pasadas '.$hours.' horas.'" :back="route('students.show', $student['id'])" back-label="{{ $student['name'] }}" />
+        <x-page-header :title="$editing ? 'Editar tutoría' : 'Registrar tutoría'" :subtitle="'Queda asociada al estudiante y a su tutor, y no podrá editarse pasadas '.$hours.' horas.'" :back="route('students.show', $student['id'])" :back-label="($student['name'])" />
 
         <div class="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_420px]">
             <div class="flex flex-col gap-6">

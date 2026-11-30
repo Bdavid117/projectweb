@@ -28,7 +28,8 @@
                 <x-empty-state kind="historia" title="No hay estudiantes que coincidan con los filtros." text="Pruebe con otro nombre, código o cohorte, o quite algún filtro." />
             @endif
         @else
-            <table class="hidden w-full text-[15px] md:table">
+            <div class="hidden overflow-x-auto md:block">
+            <table class="w-full text-[15px]">
                 <caption class="sr-only">Estudiantes</caption>
                 <thead>
                     <tr class="border-b-[1.5px] border-[var(--trz-linea)] text-[13px] font-semibold text-[var(--trz-texto-2)]">
@@ -43,7 +44,7 @@
                 <tbody>
                     @foreach($students as $student)
                         <tr class="border-b border-[var(--trz-linea)] hover:bg-[var(--trz-hilo-fondo)]">
-                            <th scope="row" class="py-3.5 pr-4 text-left font-normal">
+                            <th scope="row" class="py-3.5 pr-4 text-left font-normal [overflow-wrap:anywhere]">
                                 <a href="{{ route('students.show', $student['id']) }}" class="block text-base font-semibold text-[var(--trz-tinta)] hover:text-[var(--trz-hilo-texto)] hover:underline">{{ $student['name'] }}</a>
                                 <span class="text-[13px] text-[var(--trz-texto-2)]">{{ $student['code'] }}</span>
                             </th>
@@ -67,6 +68,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
 
             <ul class="flex flex-col md:hidden">
                 @foreach($students as $student)
@@ -75,7 +77,7 @@
                             <span class="flex items-center justify-between gap-3">
                                 <span class="text-base font-semibold text-[var(--trz-tinta)]">{{ $student['name'] }}</span>
                                 @if($student['papaLow'])
-                                    <span class="inline-flex items-center gap-1 text-[15px] font-bold text-[var(--trz-alerta)]"><x-ui-icon name="triangle-alert" class="h-3.5 w-3.5" />{{ $student['papa'] }}</span>
+                                    <span class="inline-flex items-center gap-1 text-[15px] font-bold text-[var(--trz-alerta)]"><x-ui-icon name="triangle-alert" class="h-3.5 w-3.5" /><span class="sr-only">PAPA bajo el mínimo:</span>{{ $student['papa'] }}</span>
                                 @else
                                     <span class="text-[15px] font-bold text-[var(--trz-tinta)]">{{ $student['papa'] }}</span>
                                 @endif

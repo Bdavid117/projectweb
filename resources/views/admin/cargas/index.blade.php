@@ -28,7 +28,7 @@
 
                 <div class="flex flex-col gap-1.5">
                     <label for="archivo" class="text-sm font-semibold text-[var(--trz-tinta)]">Archivo de Excel *</label>
-                    <div class="relative flex flex-col items-center gap-1.5 rounded-[var(--radius-lg)] border-[1.5px] px-5 py-8 text-center hover:border-[var(--trz-tinta)] focus-within:border-[var(--trz-hilo)] {{ $errors->has('archivo') ? 'border-[var(--trz-alerta)]' : 'border-[var(--trz-borde-control)]' }} bg-[var(--trz-superficie)]">
+                    <div class="relative flex flex-col items-center gap-1.5 rounded-[var(--radius-lg)] border-[1.5px] px-5 py-8 text-center hover:border-[var(--trz-tinta)] focus-within:border-[var(--trz-hilo)] has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-[color:var(--trz-hilo)] {{ $errors->has('archivo') ? 'border-[var(--trz-alerta)]' : 'border-[var(--trz-borde-control)]' }} bg-[var(--trz-superficie)]">
                         <x-ui-icon name="file-spreadsheet" class="h-7 w-7 text-[var(--trz-hilo-texto)]" />
                         <span class="text-base font-semibold text-[var(--trz-tinta)]" x-text="file ? file : 'Seleccione el archivo .xlsx'">Seleccione el archivo .xlsx</span>
                         <input id="archivo" name="archivo" type="file" accept=".xlsx" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" @if($errors->has('archivo')) aria-invalid="true" aria-describedby="archivo-error" @endif

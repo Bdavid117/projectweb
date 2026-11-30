@@ -1,4 +1,4 @@
-<x-layouts.app :user="$user" :nav-groups="$navGroups" title="Práctica de {{ $student['name'] }} · Trayectoria Estudiantil">
+<x-layouts.app :user="$user" :nav-groups="$navGroups" :title="'Práctica de '.($student['name']).' · Trayectoria Estudiantil'">
     <x-page>
         <x-page-header :title="'Práctica de '.$student['name']" :subtitle="$student['code'].' · '.$internship['company'].' · '.$internship['term']" :back="$back" :back-label="$backLabel" />
 
