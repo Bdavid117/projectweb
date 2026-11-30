@@ -25,13 +25,14 @@
                 @endif
 
                 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    <div class="flex flex-col gap-2">
+                    <div class="flex flex-col gap-2" x-data="{ type: @js((string) old('tipo', '')), repeated: @js($existingIds) }" @change="if ($event.target.name === 'tipo') type = $event.target.value">
                         <x-form-field label="Tipo de solicitud *" name="tipo" type="select" help="Cancelación de asignatura, reingreso, homologación, cupo de créditos…">
                             <option value="">Seleccione…</option>
                             @foreach($requestTypes as $id => $nombre)
                                 <option value="{{ $id }}" @selected((string) old('tipo') === (string) $id)>{{ $nombre }}</option>
                             @endforeach
                         </x-form-field>
+                        <p x-show="repeated.includes(Number(type))" x-cloak role="status" class="flex items-start gap-2 text-[13px] font-semibold text-[var(--trz-hito-texto)]"><x-ui-icon name="triangle-alert" class="mt-0.5 h-3.5 w-3.5 shrink-0" />Ya radicó una solicitud de este tipo en este periodo. Puede radicar otra, pero revise si es necesaria.</p>
                         @if(count($existing))
                             <p class="flex items-start gap-2 text-[13px] font-semibold text-[var(--trz-hito-texto)]"><x-ui-icon name="triangle-alert" class="mt-0.5 h-3.5 w-3.5 shrink-0" />Ya radicó este periodo: {{ implode(', ', $existing) }}</p>
                         @endif
