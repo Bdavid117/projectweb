@@ -131,6 +131,15 @@ Variables de `.env` (valores de ejemplo en `.env.example`):
 
 Cómo se usa: los estudiantes se cruzan **por documento** (sin espacios, puntos ni guiones) con los del programa; la foto se guarda en el periodo que cubre la fecha de hoy; los créditos cursados se derivan del porcentaje de avance y del total del plan (160). Los que solo están en la API **no se crean** (cárguelos antes con «Cargas desde Excel») y los nombres de la API nunca se guardan. Cada corrida deja en el registro un resumen: `API: N estudiantes · Programa: M · Coinciden: K · Solo en la API: … · Solo en el programa: …`. Si ningún documento coincide, la corrida queda como error.
 
+**Primera carga de los estudiantes reales (paso a paso).** La API entrega el desempeño académico pero **no** el código, el correo ni la cohorte, así que primero se cargan los estudiantes y después la API los completa:
+
+1. Entre como Coordinación a «Cargas desde Excel» y descargue la plantilla de **Estudiantes**. La hoja «Instrucciones» explica cada columna.
+2. Llene una fila por estudiante con los datos del listado oficial del programa. Son obligatorios `documento`, `codigo`, `nombre`, `correo` y `cohorte`; el documento debe ser **el mismo** que usa la API (se comparan sin espacios, puntos ni guiones).
+3. **Borre la fila 2** (es un ejemplo con datos inventados). Si se sube intacta, se rechaza y no crea nada.
+4. Suba el archivo (`.xlsx`, hasta 5 MB y 2000 filas). El reporte dice cuántas filas se insertaron, actualizaron y rechazaron, y el motivo de cada rechazo. Corrija solo las rechazadas y vuelva a subir: cargar el mismo archivo dos veces no duplica a nadie (la llave es el documento).
+5. Las cuentas nuevas no tienen contraseña conocida: cada persona entra con «¿Olvidó su contraseña?» usando su correo, así que **antes** configure el SMTP (`MAIL_*`).
+6. Pulse «Sincronizar ahora» en «Sincronizaciones» (o espere a las 03:00). El resumen debe decir `Coinciden: N` con N igual al número de estudiantes cargados; si dice `Solo en el programa: …`, esos documentos no aparecen en la API.
+
 **API de pruebas.** `tools/mock-api/` imita ese mismo servicio con datos inventados, para desarrollar sin la real. Se arranca en una terminal aparte y **cada consulta que reciba se imprime ahí**: si sincroniza y no aparece nada, la información no está llegando. Para usarla, ponga `INSTITUTIONAL_API_URL=http://127.0.0.1:8002/estudiantes`.
 
 ```bash

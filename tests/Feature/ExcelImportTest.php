@@ -146,15 +146,18 @@ class ExcelImportTest extends TestCase
             $headers = array_values(array_filter($book->getSheet(0)->toArray()[0]));
             $this->assertSame($expected, array_slice($headers, 0, count($expected)));
             $this->assertSame('Instrucciones', $book->getSheet(1)->getTitle());
+            $instructions = collect($book->getSheet(1)->toArray())->flatten()->filter()->implode(' ');
+            $this->assertStringContainsString('EJEMPLO con datos inventados', $instructions);
             $book->disconnectWorksheets();
         }
 
         $this->get('/admin/cargas/plantilla/inventado')->assertNotFound();
     }
 
-    public function test_a_downloaded_template_can_be_uploaded_as_it_comes(): void
+    public function test_the_example_row_of_the_template_is_never_loaded_as_a_real_student(): void
     {
         $this->signInCoordinator();
+        $users = User::count();
         $path = tempnam(sys_get_temp_dir(), 'tpl').'.xlsx';
         $this->tempFiles[] = $path;
         file_put_contents($path, $this->get('/admin/cargas/plantilla/estudiantes')->streamedContent());
@@ -162,8 +165,35 @@ class ExcelImportTest extends TestCase
         $this->upload('estudiantes', new UploadedFile($path, 'plantilla.xlsx', null, null, true))->assertRedirect();
 
         $batch = $this->lastBatch();
-        $this->assertSame([1, 0, 0], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error]);
-        $this->assertDatabaseHas('students', ['documento' => '1088999001', 'cohorte' => '2026-1']);
+        $this->assertSame([0, 0, 1], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error], 'Se leyó, pero no se cargó.');
+        $this->assertStringContainsString('fila de ejemplo', $batch->rejections()[0]['motivo']);
+        $this->assertDatabaseMissing('students', ['documento' => '1088999001']);
+        $this->assertDatabaseMissing('users', ['email' => 'laura.gomez@unal.edu.co']);
+        $this->assertSame($users, User::count(), 'Ninguna cuenta nueva: la recuperación de contraseña no le escribe a una dirección inventada.');
+    }
+
+    public function test_the_example_row_is_refused_but_the_real_rows_around_it_are_loaded(): void
+    {
+        $this->signInCoordinator();
+        $example = $this->studentRow(['documento' => '1088999001', 'codigo' => '2026001', 'nombre' => 'Laura Gómez Pardo', 'correo' => 'laura.gomez@unal.edu.co', 'cohorte' => '2026-1']);
+        $file = $this->workbook([self::STUDENT_HEADERS, $example, $this->studentRow(['documento' => '1088000050', 'codigo' => '2026050', 'nombre' => 'Real Uno', 'correo' => 'real.uno@unal.edu.co'])]);
+
+        $this->upload('estudiantes', $file)->assertRedirect();
+
+        $batch = $this->lastBatch();
+        $this->assertSame([1, 0, 1], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error]);
+        $this->assertDatabaseHas('students', ['documento' => '1088000050']);
+        $this->assertDatabaseMissing('students', ['documento' => '1088999001']);
+    }
+
+    public function test_changing_even_one_required_cell_of_the_example_makes_it_a_normal_row(): void
+    {
+        $this->signInCoordinator();
+        $file = $this->workbook([self::STUDENT_HEADERS, $this->studentRow(['documento' => '1088999001', 'codigo' => '2026001', 'nombre' => 'Laura Gómez Pardo', 'correo' => 'otra.persona@unal.edu.co', 'cohorte' => '2026-1'])]);
+
+        $this->upload('estudiantes', $file)->assertRedirect();
+
+        $this->assertSame([1, 0], [$this->lastBatch()->filas_insertadas, $this->lastBatch()->filas_error]);
     }
 
     // --- estudiantes -----------------------------------------------------------------------------------------------

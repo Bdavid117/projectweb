@@ -27,6 +27,10 @@ class ImportRunner
 
         foreach ($rows as ['line' => $line, 'data' => $data]) {
             try {
+                if (self::isTemplateExample($type, $data)) {
+                    throw new RowRejected('Es la fila de ejemplo de la plantilla (datos inventados): bórrela o reemplácela con los datos reales.');
+                }
+
                 $result = DB::transaction(fn () => $type->import($data, $line, $request));
                 $result === 'insertada' ? $inserted++ : $updated++;
             } catch (RowRejected $e) {
@@ -62,5 +66,25 @@ class ImportRunner
         ]);
 
         return $batch;
+    }
+
+    /**
+     * La plantilla trae una fila de ejemplo con personas inventadas. Si se sube sin tocarla (todas las columnas obligatorias iguales a las
+     * del ejemplo) NO se carga: crearía una cuenta con un correo institucional que no es de nadie, y la recuperación de contraseña le
+     * escribiría a esa dirección.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private static function isTemplateExample(ImportType $type, array $data): bool
+    {
+        $required = array_filter($type->columns(), fn (array $definition) => $definition['required']);
+
+        foreach ($required as $name => $definition) {
+            if (trim((string) ($data[$name] ?? '')) !== $definition['example']) {
+                return false;
+            }
+        }
+
+        return $required !== [];
     }
 }

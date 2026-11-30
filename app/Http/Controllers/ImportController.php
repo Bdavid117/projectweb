@@ -115,6 +115,8 @@ class ImportController extends Controller
         foreach ($type->columns() as $name => $definition) {
             $help->fromArray([$name, $definition['required'] ? 'Sí' : 'No', $definition['help']], null, 'A'.$row++);
         }
+        $help->setCellValue('A'.($row + 1), 'La fila 2 de la hoja «Datos» es un EJEMPLO con datos inventados: bórrela o reemplácela con los datos reales. Si se sube sin cambios, se rechaza.');
+        $help->getStyle('A'.($row + 1))->getFont()->setBold(true);
         $help->getStyle('A1:C1')->getFont()->setBold(true)->setUnderline(Font::UNDERLINE_NONE);
         foreach (['A', 'B', 'C'] as $letter) {
             $help->getColumnDimension($letter)->setAutoSize(true);
