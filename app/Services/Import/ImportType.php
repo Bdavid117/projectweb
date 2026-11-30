@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Services\Import;
+
+use Illuminate\Http\Request;
+
+/** Un tipo de carga masiva desde Excel (RF-05, RF-12): qué columnas espera y cómo se procesa cada fila. */
+interface ImportType
+{
+    /** Clave estable que se guarda en `import_batches.tipo` y viaja en la dirección. */
+    public function key(): string;
+
+    public function label(): string;
+
+    /**
+     * Columnas por nombre canónico. `aliases` son otros encabezados aceptados; `example` va en la plantilla.
+     *
+     * @return array<string, array{required: bool, example: string, help: string, aliases?: list<string>}>
+     */
+    public function columns(): array;
+
+    /**
+     * Procesa una fila ya normalizada (nombre canónico => valor o null).
+     *
+     * @return 'insertada'|'actualizada'
+     *
+     * @throws RowRejected cuando la fila no puede guardarse; el mensaje es el motivo que verá Coordinación
+     */
+    public function import(array $row, int $line, Request $request): string;
+}

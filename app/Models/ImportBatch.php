@@ -9,7 +9,21 @@ class ImportBatch extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['tipo', 'archivo', 'user_id', 'filas_ok', 'filas_error', 'log'];
+    protected $fillable = ['tipo', 'archivo', 'user_id', 'filas_insertadas', 'filas_actualizadas', 'filas_ok', 'filas_error', 'log'];
+
+    /** Filas rechazadas con su motivo, tal como las guardó la carga: lista de ['fila' => int, 'motivo' => string]. */
+    public function rejections(): array
+    {
+        $decoded = json_decode((string) $this->log, true);
+
+        return is_array($decoded['rechazos'] ?? null) ? $decoded['rechazos'] : [];
+    }
+
+    /** True si hubo más rechazos que los que se guardaron en el detalle. */
+    public function rejectionsTruncated(): bool
+    {
+        return (bool) (json_decode((string) $this->log, true)['truncado'] ?? false);
+    }
 
     public function user(): BelongsTo
     {

@@ -9,6 +9,7 @@ use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ExperienceController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\HealthProfileController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InternshipController;
 use App\Http\Controllers\InternshipFollowUpController;
@@ -184,6 +185,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/admin/usuarios/{usuario}/editar', [UserAdminController::class, 'edit'])->name('users.edit');
         Route::put('/admin/usuarios/{usuario}', [UserAdminController::class, 'update'])->name('users.update');
         Route::get('/admin/cargas', [AdminController::class, 'imports'])->name('cargas.index');
+        // RF-05 y RF-12: cargas masivas desde Excel, con su plantilla y el detalle de cada lote.
+        Route::post('/admin/cargas', [ImportController::class, 'store'])->name('cargas.store');
+        Route::get('/admin/cargas/plantilla/{tipo}', [ImportController::class, 'template'])->name('cargas.template');
+        Route::get('/admin/cargas/{carga}', [ImportController::class, 'show'])->name('cargas.show');
         Route::get('/admin/catalogos', [AdminController::class, 'catalogs'])->name('catalogos.index');
         // Alta, edición y baja de cada catálogo (periodos, tipos de solicitud y de experiencia, colegios y empresas).
         Route::get('/admin/catalogos/{catalogo}/crear', [CatalogController::class, 'create'])->name('catalogos.create');

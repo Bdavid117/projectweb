@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\ImportBatch;
 use App\Models\RequestStatusHistory;
 use App\Models\User;
+use App\Services\Import\ImportTypes;
 use App\Support\AuditTrail;
 use App\Support\Catalogs;
 use App\Support\Input;
@@ -46,6 +47,9 @@ class AdminController extends Controller
             ...$this->shell($request, 'cargas'),
             'batches' => ImportBatch::with('user')->latest('created_at')->latest('id')
                 ->paginate(config('program.page_size'))->withQueryString(),
+            'typeOptions' => ImportTypes::options(),
+            'maxMb' => round(config('program.import_max_kb') / 1024),
+            'maxRows' => config('program.import_max_rows'),
         ]);
     }
 
