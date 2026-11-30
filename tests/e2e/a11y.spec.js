@@ -12,10 +12,25 @@ const SCREENS = {
         '/trabajos-de-grado/1',
         '/estudiantes/1/practica/crear',
         '/estudiantes/1/trabajo-de-grado/crear',
+        // Administración: usuarios y roles, bitácora, cargas desde Excel, sincronizaciones y catálogos.
+        '/admin/usuarios',
+        '/admin/usuarios/crear',
+        '/admin/usuarios/1/editar',
+        '/admin/bitacora',
+        '/admin/cargas',
+        '/admin/sincronizaciones',
+        '/admin/catalogos',
+        '/admin/catalogos/colegios/crear',
+        '/admin/catalogos/colegios/1/editar',
+        // Perfil de ingreso y perfil psicosocial y de salud (solo Coordinación).
+        '/estudiantes/2/perfil-ingreso',
+        '/estudiantes/2/perfil-salud',
     ],
     asesor: ['/mis-practicas', '/practicas/1'],
     directora: ['/mis-trabajos-de-grado', '/trabajos-de-grado/1'],
-    estudiante: ['/practica', '/trabajo-de-grado'],
+    estudiante: ['/practica', '/trabajo-de-grado', '/perfil'],
+    // Sin sesión: el inicio de sesión y la recuperación de contraseña.
+    invitado: ['/login', '/olvide-mi-contrasena', '/restablecer-contrasena/token-de-prueba?email=nadie%40unal.edu.co'],
 };
 
 /** Una línea por nodo infractor, para que el fallo diga qué arreglar sin abrir el informe. */
@@ -27,7 +42,7 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'axe se ejecuta solo 
 
 for (const [role, urls] of Object.entries(SCREENS)) {
     test.describe(`accesibilidad · ${role}`, () => {
-        test.use({ storageState: sessionFile(role) });
+        test.use({ storageState: role === 'invitado' ? { cookies: [], origins: [] } : sessionFile(role) });
 
         for (const theme of ['light', 'dark']) {
             for (const url of urls) {
