@@ -4,6 +4,7 @@ use App\Http\Controllers\AcademicHistoryController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdvisoryController;
 use App\Http\Controllers\AlertController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ExperienceController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\IndicatorController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\ThesisController;
 use App\Http\Controllers\ThesisManagementController;
 use App\Http\Controllers\TutorRequestController;
 use App\Http\Controllers\TutorshipController;
+use App\Http\Controllers\UserAdminController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -158,8 +160,19 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('role:coordinacion')->group(function () {
         Route::redirect('/admin', '/admin/usuarios');
         Route::get('/admin/usuarios', [AdminController::class, 'users'])->name('users.index');
+        // RF-02: alta de cuentas, cambio de rol y activar o desactivar.
+        Route::get('/admin/usuarios/crear', [UserAdminController::class, 'create'])->name('users.create');
+        Route::post('/admin/usuarios', [UserAdminController::class, 'store'])->name('users.store');
+        Route::get('/admin/usuarios/{usuario}/editar', [UserAdminController::class, 'edit'])->name('users.edit');
+        Route::put('/admin/usuarios/{usuario}', [UserAdminController::class, 'update'])->name('users.update');
         Route::get('/admin/cargas', [AdminController::class, 'imports'])->name('cargas.index');
         Route::get('/admin/catalogos', [AdminController::class, 'catalogs'])->name('catalogos.index');
+        // Alta, edición y baja de cada catálogo (periodos, tipos de solicitud y de experiencia, colegios y empresas).
+        Route::get('/admin/catalogos/{catalogo}/crear', [CatalogController::class, 'create'])->name('catalogos.create');
+        Route::post('/admin/catalogos/{catalogo}', [CatalogController::class, 'store'])->name('catalogos.store');
+        Route::get('/admin/catalogos/{catalogo}/{registro}/editar', [CatalogController::class, 'edit'])->name('catalogos.edit');
+        Route::put('/admin/catalogos/{catalogo}/{registro}', [CatalogController::class, 'update'])->name('catalogos.update');
+        Route::delete('/admin/catalogos/{catalogo}/{registro}', [CatalogController::class, 'destroy'])->name('catalogos.destroy');
         Route::get('/admin/bitacora', [AdminController::class, 'audit'])->name('bitacora.index');
     });
 });

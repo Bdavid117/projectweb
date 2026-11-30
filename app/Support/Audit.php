@@ -3,8 +3,10 @@
 namespace App\Support;
 
 use App\Models\AuditLog;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class Audit
 {
@@ -21,10 +23,23 @@ class Audit
             return;
         }
 
-        $old = array_intersect_key($model->getOriginal(), $dirty);
-        $model->save();
+        $old = array_map(self::plain(...), array_intersect_key($model->getOriginal(), $dirty));
 
-        self::log($request, $model, $accion, $old, $dirty);
+        // Cambio y rastro van juntos: si falla el segundo, el primero se deshace y no queda un cambio sin bitácora.
+        DB::transaction(function () use ($request, $model, $accion, $old, $dirty) {
+            $model->save();
+            self::log($request, $model, $accion, $old, $dirty);
+        });
+    }
+
+    /** Valor tal como se guarda en la bitácora: las fechas sin zona (el JSON de Carbon las pasa a UTC) y los enums por su valor. */
+    private static function plain(mixed $value): mixed
+    {
+        return match (true) {
+            $value instanceof \DateTimeInterface => Carbon::instance($value)->toDateTimeString(),
+            $value instanceof \BackedEnum => $value->value,
+            default => $value,
+        };
     }
 
     /** Asienta un hecho que no es una actualización de campos (alta o baja de un registro). */

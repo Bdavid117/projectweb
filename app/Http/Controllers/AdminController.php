@@ -3,14 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
-use App\Models\AcademicTerm;
-use App\Models\Company;
-use App\Models\ExperienceType;
+use App\Models\AuditLog;
 use App\Models\ImportBatch;
 use App\Models\RequestStatusHistory;
-use App\Models\RequestType;
-use App\Models\School;
 use App\Models\User;
+use App\Support\AuditTrail;
+use App\Support\Catalogs;
 use App\Support\Input;
 use App\Support\Labels;
 use App\Support\Navigation;
@@ -55,37 +53,64 @@ class AdminController extends Controller
     {
         return view('admin.catalogos.index', [
             ...$this->shell($request, 'catalogos'),
-            'catalogs' => [
-                ['title' => 'Periodos académicos', 'columns' => ['Código', 'Inicio', 'Fin'], 'rows' => AcademicTerm::orderByDesc('fecha_inicio')->get()
-                    ->map(fn (AcademicTerm $t) => [$t->codigo, Labels::date($t->fecha_inicio), Labels::date($t->fecha_fin)])->all()],
-                ['title' => 'Tipos de solicitud', 'columns' => ['Nombre', 'Descripción'], 'rows' => RequestType::orderBy('nombre')->get()
-                    ->map(fn (RequestType $t) => [$t->nombre, $t->descripcion ?? '—'])->all()],
-                ['title' => 'Tipos de experiencia', 'columns' => ['Nombre', 'Categoría'], 'rows' => ExperienceType::orderBy('categoria')->orderBy('nombre')->get()
-                    ->map(fn (ExperienceType $t) => [$t->nombre, $t->categoria])->all()],
-                ['title' => 'Colegios', 'columns' => ['Nombre', 'Carácter', 'Municipio'], 'rows' => School::orderBy('nombre')->get()
-                    ->map(fn (School $s) => [$s->nombre, ['publico' => 'Público', 'privado' => 'Privado'][$s->caracter] ?? ucfirst($s->caracter), $s->municipio ?? '—'])->all()],
-                ['title' => 'Empresas', 'columns' => ['Nombre', 'Sector', 'Ciudad'], 'rows' => Company::orderBy('nombre')->get()
-                    ->map(fn (Company $c) => [$c->nombre, $c->sector ?? '—', $c->ciudad ?? '—'])->all()],
-            ],
+            'catalogs' => collect(Catalogs::all())->map(function (array $definition, string $key) {
+                $rows = $definition['model']::query()->tap($definition['order'])->get();
+
+                return [
+                    'key' => $key,
+                    'title' => $definition['title'],
+                    'new' => $definition['new'],
+                    'columns' => $definition['columns'],
+                    'rows' => $rows->map(fn ($record) => [
+                        'cells' => ($definition['cells'])($record),
+                        'name' => ($definition['label'])($record),
+                        'editUrl' => route('catalogos.edit', [$key, $record]),
+                        'deleteUrl' => route('catalogos.destroy', [$key, $record]),
+                    ])->all(),
+                ];
+            })->values()->all(),
         ]);
     }
 
+    /**
+     * RF-40 y RNF-07. Por defecto, los cambios de datos de `audit_logs` (qué cambió, quién y cuándo), con el historial de un
+     * registro concreto (`?tipo=…&registro=…`); `?origen=solicitudes` conserva el recorrido de estados de las solicitudes.
+     */
     public function audit(Request $request): View
     {
-        $entries = RequestStatusHistory::with(['request.type', 'user'])
-            ->latest('fecha')->latest('id')
-            ->paginate(config('program.page_size'))->withQueryString();
+        $shell = $this->shell($request, 'bitacora');
+
+        if (Input::text($request, 'origen') === 'solicitudes') {
+            $entries = RequestStatusHistory::with(['request.type', 'user'])
+                ->latest('fecha')->latest('id')
+                ->paginate(config('program.page_size'))->withQueryString();
+
+            return view('admin.bitacora.index', [
+                ...$shell,
+                'source' => 'solicitudes',
+                'filters' => [],
+                'entries' => $entries->through(fn (RequestStatusHistory $h) => [
+                    'when' => $h->fecha->format('d/m/Y H:i'),
+                    'who' => $h->user->name,
+                    'what' => 'Solicitud #'.$h->request_id.' · '.($h->request->type->nombre ?? 'sin tipo'),
+                    'from' => $h->estado_anterior ? Labels::stateLabel($h->estado_anterior) : 'Nueva',
+                    'to' => Labels::stateLabel($h->estado_nuevo),
+                    'url' => route('requests.show', $h->request_id),
+                ]),
+            ]);
+        }
+
+        $query = AuditLog::with('user')->latest('created_at')->latest('id');
+        $filters = AuditTrail::filter($query, $request);
 
         return view('admin.bitacora.index', [
-            ...$this->shell($request, 'bitacora'),
-            'entries' => $entries->through(fn (RequestStatusHistory $h) => [
-                'when' => $h->fecha->format('d/m/Y H:i'),
-                'who' => $h->user->name,
-                'what' => 'Solicitud #'.$h->request_id.' · '.($h->request->type->nombre ?? 'sin tipo'),
-                'from' => $h->estado_anterior ? Labels::stateLabel($h->estado_anterior) : 'Nueva',
-                'to' => Labels::stateLabel($h->estado_nuevo),
-                'url' => route('requests.show', $h->request_id),
-            ]),
+            ...$shell,
+            'source' => 'datos',
+            'filters' => $filters,
+            'typeOptions' => AuditTrail::typeOptions(),
+            'authorOptions' => User::whereIn('id', AuditLog::query()->whereNotNull('user_id')->select('user_id'))->orderBy('name')->pluck('name', 'id'),
+            'entries' => $query->paginate(config('program.page_size'))->withQueryString()
+                ->through(fn (AuditLog $log) => AuditTrail::entry($log)),
         ]);
     }
 
