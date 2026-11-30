@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Env;
 use Illuminate\Support\Str;
 
 return [
@@ -168,7 +169,7 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => Env::flag('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production'),
 
     /*
     |--------------------------------------------------------------------------
