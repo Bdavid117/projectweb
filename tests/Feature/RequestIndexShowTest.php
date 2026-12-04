@@ -220,6 +220,26 @@ class RequestIndexShowTest extends TestCase
         $this->get($url)->assertForbidden();
     }
 
+    /** RNF-06: un soporte no se abre sin sesión ni por una dirección pública; solo pasa por la autorización de la solicitud. */
+    public function test_an_attachment_is_never_reachable_without_a_session_or_by_a_public_url(): void
+    {
+        $request = $this->juanRequest();
+        $attachment = $this->attach($request);
+        $url = '/solicitudes/'.$request->id.'/soportes/'.$attachment->id;
+
+        // Sin sesión: al inicio de sesión, sin entregar nada del archivo.
+        auth()->logout();
+        $response = $this->get($url);
+        $response->assertRedirect('/login');
+        $this->assertStringNotContainsString('contenido', (string) $response->getContent());
+
+        // Ni el disco público ni rutas públicas lo exponen.
+        $this->assertFalse(Storage::disk('public')->exists($attachment->ruta));
+        $this->get('/'.$attachment->ruta)->assertNotFound();
+        $this->get('/storage/'.$attachment->ruta)->assertNotFound();
+        $this->assertDirectoryDoesNotExist(public_path('soportes'));
+    }
+
     public function test_an_attachment_of_another_request_is_not_found_under_this_one(): void
     {
         $other = $this->attach($this->lauraRequest());

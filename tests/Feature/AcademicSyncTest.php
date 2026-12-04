@@ -508,6 +508,8 @@ class AcademicSyncTest extends TestCase
         $this->assertSame('ok', $log->estado);
         $this->assertNull($this->record($graduate, $this->open));
         $this->assertStringContainsString('Programa: 1', $log->mensaje_error);
+        // El egresado está cargado en el programa: no es «solo de la API».
+        $this->assertStringContainsString('Solo en la API: 0', $log->mensaje_error);
     }
 
     public function test_a_dry_run_writes_nothing_but_reports_what_it_would_do(): void

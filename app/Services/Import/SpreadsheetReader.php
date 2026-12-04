@@ -8,18 +8,18 @@ use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 use Throwable;
 
 /**
- * Lee la primera hoja de un .xlsx y entrega las filas con el nombre canónico de cada columna. Los encabezados pueden estar debajo
- * de filas de título o vacías (la exportación del SIA los trae en la fila 2): se toman de la primera de las HEADER_SEARCH_ROWS filas
- * que tenga todas las columnas obligatorias.
+ * Lee la primera hoja de un .xlsx y entrega las filas con el nombre canónico de cada columna.
  *
  * El archivo es entrada no confiable: se leen solo los valores (`setReadDataOnly`), las fórmulas NUNCA se calculan y solo
  * se cargan las primeras filas y columnas, de modo que una hoja enorme no agote la memoria.
  */
 class SpreadsheetReader
 {
+    /** El reporte institucional «Estudiantes activos» tiene 37 columnas; con 30 se perdían el PAPA, el avance y el periodo del PAPA. */
     private const MAX_COLUMNS = 60;
 
-    private const HEADER_SEARCH_ROWS = 10;
+    /** Cuántas filas de arriba se miran para encontrar los encabezados (el reporte trae un título combinado antes de ellos). */
+    private const HEADER_SEARCH_ROWS = 15;
 
     /** @return list<array{line: int, data: array<string, ?string>}> */
     public static function read(string $path, ImportType $type): array
@@ -39,21 +39,22 @@ class SpreadsheetReader
             throw new ImportFileException('No se pudo leer el archivo. Verifique que sea un libro de Excel (.xlsx) sin protección con contraseña.');
         }
 
-        [$headerIndex, $map] = self::locateHeader($table, $type);
-        $table = array_slice($table, $headerIndex + 1);
+        $headerAt = self::headerRow($table, $type);
+        $map = self::columnMap(is_array($table[$headerAt] ?? null) ? $table[$headerAt] : [], $type);
 
         $rows = [];
-        foreach ($table as $offset => $cells) {
+        foreach (array_slice($table, $headerAt + 1, null, true) as $index => $cells) {
             $data = [];
-            foreach ($map as $name => $index) {
-                $data[$name] = self::value($cells[$index] ?? null);
+            foreach ($map as $name => $source) {
+                $data[$name] = is_array($source) ? self::joined($cells, $source) : self::value($cells[$source] ?? null);
             }
 
             if (array_filter($data, fn ($value) => $value !== null) === []) {
                 continue;
             }
 
-            $rows[] = ['line' => $headerIndex + $offset + 2, 'data' => $data];
+            // Número de fila tal como lo ve la persona en Excel (la primera es la 1), no la posición en la lista.
+            $rows[] = ['line' => $index + 1, 'data' => $data];
         }
 
         if ($rows === []) {
@@ -77,33 +78,39 @@ class SpreadsheetReader
     }
 
     /**
-     * La primera fila (de las HEADER_SEARCH_ROWS primeras) con todas las columnas obligatorias. Si ninguna las tiene, el error
-     * nombra las que faltan en la primera fila con contenido.
+     * En qué fila están los encabezados. La plantilla los trae en la 1; el reporte institucional, en la 2 (la 1 es un título combinado y
+     * vacío). Se elige, entre las primeras filas, la que más encabezados reconocidos tiene (la primera si hay empate). Si ninguna reconoce
+     * ninguno, la primera fila con algo escrito: así el error dice qué columnas faltan.
      *
-     * @return array{0: int, 1: array<string, int>} índice de la fila de encabezados y nombre canónico => índice de columna
+     * @param  list<array<int, mixed>>  $table
      */
-    private static function locateHeader(array $table, ImportType $type): array
+    private static function headerRow(array $table, ImportType $type): int
     {
-        $first = null;
-
-        foreach (array_slice($table, 0, self::HEADER_SEARCH_ROWS) as $index => $cells) {
-            if (! is_array($cells) || array_filter($cells, fn ($cell) => $cell !== null && trim((string) $cell) !== '') === []) {
-                continue;
-            }
-
-            $first ??= $index;
-
-            try {
-                return [$index, self::columnMap($cells, $type)];
-            } catch (ImportFileException) {
-                continue;
+        $known = [];
+        foreach ($type->columns() as $name => $definition) {
+            foreach ([$name, ...($definition['aliases'] ?? []), ...($definition['parts'] ?? [])] as $title) {
+                $known[self::normalize($title)] = true;
             }
         }
 
-        return [$first ?? 0, self::columnMap(is_array($table[$first ?? 0] ?? null) ? $table[$first ?? 0] : [], $type)];
+        $best = null;
+        $bestScore = 0;
+        $firstWritten = null;
+
+        foreach (array_slice($table, 0, self::HEADER_SEARCH_ROWS, true) as $index => $cells) {
+            $titles = array_filter(array_map(fn ($cell) => is_string($cell) || is_numeric($cell) ? self::normalize((string) $cell) : '', is_array($cells) ? $cells : []));
+            $firstWritten ??= $titles === [] ? null : $index;
+            $score = count(array_unique(array_filter($titles, fn (string $title) => isset($known[$title]))));
+
+            if ($score > $bestScore) {
+                [$best, $bestScore] = [$index, $score];
+            }
+        }
+
+        return $best ?? $firstWritten ?? 0;
     }
 
-    /** @return array<string, int> nombre canónico => índice de columna */
+    /** @return array<string, int|list<int>> nombre canónico => índice de columna (o varios, si el valor se arma juntando columnas) */
     private static function columnMap(array $header, ImportType $type): array
     {
         $byHeader = [];
@@ -125,18 +132,41 @@ class SpreadsheetReader
                 }
             }
 
+            // Sin columna propia, el valor puede armarse con varias («nombre» = nombre + primer apellido + segundo apellido).
+            $parts = [];
+            foreach ($definition['parts'] ?? [] as $part) {
+                if (isset($byHeader[self::normalize($part)])) {
+                    $parts[] = $byHeader[self::normalize($part)];
+                }
+            }
+
             if ($found !== null) {
                 $map[$name] = $found;
+            } elseif ($parts !== []) {
+                $map[$name] = $parts;
             } elseif ($definition['required']) {
                 $missing[] = '«'.$name.'»';
             }
         }
 
         if ($missing !== []) {
-            throw new ImportFileException('Faltan columnas obligatorias en la fila de encabezados: '.implode(', ', $missing).'. Descargue la plantilla para ver los encabezados esperados.');
+            throw new ImportFileException('Faltan columnas obligatorias en los encabezados: '.implode(', ', $missing).'. Descargue la plantilla para ver los encabezados esperados.');
         }
 
         return $map;
+    }
+
+    /**
+     * Junta el texto de varias celdas con un espacio, saltando las vacías («JUAN», «PEREZ», null → «JUAN PEREZ»).
+     *
+     * @param  array<int, mixed>  $cells
+     * @param  list<int>  $indexes
+     */
+    private static function joined(array $cells, array $indexes): ?string
+    {
+        $texts = array_filter(array_map(fn (int $index) => self::value($cells[$index] ?? null), $indexes), fn (?string $text) => $text !== null);
+
+        return $texts === [] ? null : implode(' ', $texts);
     }
 
     /** Texto recortado; los números enteros que Excel guarda como decimal (1088999001.0) vuelven a ser texto sin «.0». */
