@@ -98,7 +98,7 @@ class ImportController extends Controller
         $sheet = $book->getActiveSheet()->setTitle('Datos');
         $column = 1;
 
-        foreach ($type->columns() as $name => $definition) {
+        foreach (array_filter($type->columns(), fn (array $definition) => ! ($definition['extra'] ?? false)) as $name => $definition) {
             $sheet->setCellValue([$column, 1], $name);
             $sheet->setCellValueExplicit([$column, 2], $definition['example'], DataType::TYPE_STRING);
             // Texto, para que Excel no convierta «2026-1» en una fecha ni recorte los ceros del documento.
@@ -112,7 +112,7 @@ class ImportController extends Controller
         $help = $book->createSheet()->setTitle('Instrucciones');
         $help->fromArray(['Columna', 'Obligatoria', 'Descripción'], null, 'A1');
         $row = 2;
-        foreach ($type->columns() as $name => $definition) {
+        foreach (array_filter($type->columns(), fn (array $definition) => ! ($definition['extra'] ?? false)) as $name => $definition) {
             $help->fromArray([$name, $definition['required'] ? 'Sí' : 'No', $definition['help']], null, 'A'.$row++);
         }
         $help->setCellValue('A'.($row + 1), 'La fila 2 de la hoja «Datos» es un EJEMPLO con datos inventados: bórrela o reemplácela con los datos reales. Si se sube sin cambios, se rechaza.');

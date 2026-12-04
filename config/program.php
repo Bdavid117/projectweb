@@ -19,6 +19,9 @@ return [
     // Cargas masivas desde Excel (RF-05, RF-12). PHP además limita la subida (`upload_max_filesize` / `post_max_size`).
     'import_max_kb' => 5120,
     'import_max_rows' => 2000,
+    // Planes (COD_PLAN del reporte institucional) que se aceptan en la carga de estudiantes, separados por comas en PROGRAM_PLAN_CODES. Vacío:
+    // se acepta cualquiera. Útil porque el reporte puede traer a toda la facultad.
+    'import_plan_codes' => array_values(array_filter(array_map('trim', explode(',', (string) env('PROGRAM_PLAN_CODES', ''))))),
     // Cuántos rechazos se guardan en el detalle de una carga; el conteo total siempre es exacto.
     'import_max_logged_rejections' => 500,
     /*

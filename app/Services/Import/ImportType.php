@@ -13,9 +13,11 @@ interface ImportType
     public function label(): string;
 
     /**
-     * Columnas por nombre canónico. `aliases` son otros encabezados aceptados; `example` va en la plantilla.
+     * Columnas por nombre canónico. `aliases` son otros encabezados aceptados; `example` va en la plantilla. `parts` arma el valor juntando
+     * varias columnas cuando no hay una propia (nombre = nombre + apellidos). `extra` marca las que se leen si vienen pero no van en la
+     * plantilla ni en sus instrucciones.
      *
-     * @return array<string, array{required: bool, example: string, help: string, aliases?: list<string>}>
+     * @return array<string, array{required: bool, example: string, help: string, aliases?: list<string>, parts?: list<string>, extra?: bool}>
      */
     public function columns(): array;
 

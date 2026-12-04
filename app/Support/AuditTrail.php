@@ -81,6 +81,7 @@ class AuditTrail
         'catalogo_actualizado' => 'Catálogo actualizado',
         'catalogo_eliminado' => 'Catálogo eliminado',
         'historia_academica_sincronizada' => 'Historia académica sincronizada',
+        'historia_academica_cargada' => 'Historia académica cargada desde Excel',
         'sincronizacion_manual' => 'Sincronización manual',
         'sincronizacion_reintentada' => 'Sincronización reintentada',
         'contrasena_recuperacion_solicitada' => 'Recuperación de contraseña solicitada',
