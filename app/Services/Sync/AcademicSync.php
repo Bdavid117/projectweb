@@ -112,7 +112,7 @@ class AcademicSync
 
         $summary = sprintf(
             'API: %d estudiantes · Programa: %d · Coinciden: %d · Solo en la API: %d · Solo en el programa: %d',
-            count($byDocument), $students->count(), $matched, $only ? 0 : max(0, count($byDocument) - $matched), count($missing),
+            count($byDocument), $students->count(), $matched, $only ? 0 : $this->apiOnly($byDocument), count($missing),
         );
 
         // Periodo ya terminado y ninguno por venir: la foto de hoy no tiene dónde ir y lo cerrado no se toca. Durante unas vacaciones,
@@ -164,6 +164,19 @@ class AcademicSync
         }
 
         return [$byDocument, $duplicates, $withoutDocument];
+    }
+
+    /**
+     * Documentos de la API que no son de ningún estudiante del programa. Los egresados no se sincronizan, pero SÍ son del programa:
+     * no cuentan como «solo en la API» (antes sí, y el resumen sugería cargar a estudiantes que ya estaban cargados).
+     *
+     * @param  array<string, array<string, mixed>>  $byDocument
+     */
+    private function apiOnly(array $byDocument): int
+    {
+        $known = Student::query()->pluck('documento')->mapWithKeys(fn ($document) => [self::normalize($document) => true]);
+
+        return count(array_diff_key($byDocument, $known->all()));
     }
 
     /** Documento sin espacios, puntos ni guiones y en mayúsculas: «1.088.000-001» y «1088000001» son el mismo. */

@@ -520,6 +520,27 @@ class ExcelImportTest extends TestCase
             ->assertSee('Lectura crítica');
     }
 
+    public function test_every_column_of_the_student_load_is_shown_in_the_ficha(): void
+    {
+        $this->signInCoordinator();
+
+        $this->upload('estudiantes', $this->workbook([
+            self::STUDENT_HEADERS,
+            $this->studentRow(['estado' => 'en_riesgo', 'fecha_ingreso' => '2026-02-09', 'telefono' => '3104567890', 'ciudad' => 'Chinchiná', 'direccion' => 'Calle 48 # 23-15']),
+        ]));
+
+        $student = Student::where('documento', '1088000001')->firstOrFail();
+        $this->main("/estudiantes/{$student->id}")
+            ->assertSee('Datos del estudiante')
+            ->assertSee('1088000001')
+            ->assertSee('laura.gomez@unal.edu.co')
+            ->assertSee('En riesgo')
+            ->assertSee('09/02/2026')
+            ->assertSee('3104567890')
+            ->assertSee('Chinchiná')
+            ->assertSee('Calle 48 # 23-15');
+    }
+
     public function test_the_ficha_says_when_there_are_no_saber_pro_results(): void
     {
         $this->signInCoordinator();
