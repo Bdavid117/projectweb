@@ -7,6 +7,7 @@ use App\Models\AcademicTerm;
 use App\Models\AuditLog;
 use App\Models\Student;
 use App\Models\SyncLog;
+use App\Support\Document;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -146,7 +147,7 @@ class AcademicSync
         $withoutDocument = 0;
 
         foreach ($rows as $row) {
-            $document = self::normalize(isset($row['DOCUMENTO']) ? (string) $row['DOCUMENTO'] : null);
+            $document = self::normalize($row['DOCUMENTO'] ?? null);
 
             if ($document === '') {
                 $withoutDocument++;
@@ -166,10 +167,10 @@ class AcademicSync
         return [$byDocument, $duplicates, $withoutDocument];
     }
 
-    /** Documento sin espacios, puntos ni guiones y en mayúsculas: «1.088.000-001» y «1088000001» son el mismo. */
-    public static function normalize(?string $document): string
+    /** La API puede mandar el documento como número o como texto en cualquier formato: ver Document::normalize(). */
+    public static function normalize(mixed $document): string
     {
-        return Str::upper((string) preg_replace('/[\s.\-]+/', '', trim((string) $document)));
+        return Document::normalize($document);
     }
 
     /** El periodo que cubre hoy; entre dos periodos, el último que ya empezó. */
