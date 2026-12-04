@@ -99,6 +99,21 @@ class AdminUserManagementTest extends TestCase
         $this->assertSame('activo', $student->estado);
     }
 
+    public function test_the_document_is_stored_canonical_and_another_format_of_a_taken_one_is_refused(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->signInSeeded(Role::Coordinacion);
+        $student = ['role' => 'estudiante', 'cohorte' => '2026-2'];
+
+        $this->post('/admin/usuarios', $this->newProfessor($student + ['email' => 'a@unal.edu.co', 'codigo' => '9000001', 'documento' => 'C.C. 1.088.999.001']))
+            ->assertRedirect('/admin/usuarios');
+        $this->assertSame('1088999001', Student::where('codigo', '9000001')->value('documento'));
+
+        $this->from('/admin/usuarios/crear')
+            ->post('/admin/usuarios', $this->newProfessor($student + ['email' => 'b@unal.edu.co', 'codigo' => '9000002', 'documento' => '1088999001']))
+            ->assertSessionHasErrors(['documento' => 'Ya hay un estudiante con ese documento.']);
+    }
+
     public function test_a_student_needs_code_document_and_cohort(): void
     {
         $this->seed(DatabaseSeeder::class);

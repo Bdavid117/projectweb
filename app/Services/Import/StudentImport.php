@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\Document;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -26,6 +27,9 @@ class StudentImport implements ImportType
 
     /** Documento/código/correo ya vistos en este archivo => fila donde aparecieron. */
     private array $seen = ['documento' => [], 'codigo' => [], 'correo' => []];
+
+    /** @var array<string, int>|null id de cada estudiante por documento canónico; se carga una vez por archivo */
+    private ?array $students = null;
 
     public function key(): string
     {
@@ -59,7 +63,9 @@ class StudentImport implements ImportType
         $this->validate($row);
         $this->rejectRepeats($row, $line);
 
-        $student = Student::where('documento', $row['documento'])->first();
+        $this->students ??= Document::studentIndex();
+        $id = $this->students[$row['documento']] ?? null;
+        $student = $id ? Student::find($id) : null;
 
         $codeTaken = Student::where('codigo', $row['codigo'])->when($student, fn ($q) => $q->whereKeyNot($student->id))->exists();
         if ($codeTaken) {
@@ -71,7 +77,14 @@ class StudentImport implements ImportType
             throw new RowRejected("El correo {$row['correo']} ya pertenece a otra cuenta.");
         }
 
-        return $student ? $this->update($student, $row, $request) : $this->create($row, $request);
+        if ($student) {
+            return $this->update($student, $row, $request);
+        }
+
+        $result = $this->create($row, $request);
+        $this->students[$row['documento']] = Student::where('documento', $row['documento'])->value('id');
+
+        return $result;
     }
 
     private function create(array $row, Request $request): string
@@ -107,7 +120,9 @@ class StudentImport implements ImportType
     private function update(Student $student, array $row, Request $request): string
     {
         // Una celda vacía deja el dato como estaba: la carga completa, no borra.
+        // El documento también: si estaba guardado en otro formato («1.088.000.001») queda en la forma canónica.
         $changes = array_filter([
+            'documento' => $row['documento'],
             'codigo' => $row['codigo'],
             'cohorte' => $row['cohorte'],
             'estado' => $row['estado'],
@@ -129,9 +144,10 @@ class StudentImport implements ImportType
         return 'actualizada';
     }
 
-    /** Lleva cada celda a su forma canónica: correo en minúsculas, estado sin tildes y la fecha como AAAA-MM-DD. */
+    /** Lleva cada celda a su forma canónica: documento sin puntos ni espacios, correo en minúsculas, estado sin tildes y la fecha como AAAA-MM-DD. */
     private function normalize(array $row): array
     {
+        $row['documento'] = isset($row['documento']) ? (Document::normalize($row['documento']) ?: null) : null;
         $row['correo'] = isset($row['correo']) ? Str::lower($row['correo']) : null;
         $row['estado'] = isset($row['estado']) ? SpreadsheetReader::normalize($row['estado']) : null;
         $row['fecha_ingreso'] = isset($row['fecha_ingreso']) ? (self::parseDate($row['fecha_ingreso']) ?? $row['fecha_ingreso']) : null;
@@ -143,7 +159,7 @@ class StudentImport implements ImportType
     {
         $text = fn () => ['regex:/^[^=@]/'];
         $validator = Validator::make($row, [
-            'documento' => ['required', 'string', 'max:30', 'regex:/^[0-9A-Za-z.-]+$/'],
+            'documento' => ['required', 'string', 'max:30', 'regex:/^[0-9A-Z]+$/'],
             'codigo' => ['required', 'string', 'max:30', 'regex:/^[0-9A-Za-z.-]+$/'],
             'nombre' => ['required', 'string', 'max:255', ...$text()],
             'correo' => ['required', 'string', 'email', 'max:255'],
@@ -157,7 +173,7 @@ class StudentImport implements ImportType
             'required' => 'Falta :attribute.',
             'max' => ':attribute es demasiado largo (máximo :max caracteres).',
             'email' => ':attribute no es un correo válido.',
-            'documento.regex' => 'El documento solo puede tener letras, números, puntos y guiones.',
+            'documento.regex' => 'El documento solo puede tener letras y números (los puntos, espacios y guiones se ignoran).',
             'codigo.regex' => 'El código solo puede tener letras, números, puntos y guiones.',
             'cohorte.regex' => 'La cohorte debe tener el formato AAAA-1 o AAAA-2 (por ejemplo 2026-1).',
             'estado.in' => 'El estado debe ser activo, en_riesgo, intercambio o egresado.',

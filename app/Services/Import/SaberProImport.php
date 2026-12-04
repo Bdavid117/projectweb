@@ -5,6 +5,7 @@ namespace App\Services\Import;
 use App\Models\SaberProResult;
 use App\Models\Student;
 use App\Support\Audit;
+use App\Support\Document;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -16,6 +17,9 @@ class SaberProImport implements ImportType
 {
     /** (documento|fecha) ya vistos en este archivo => fila donde aparecieron. */
     private array $seen = [];
+
+    /** @var array<string, int>|null id de cada estudiante por documento canónico; se carga una vez por archivo */
+    private ?array $students = null;
 
     public function key(): string
     {
@@ -45,6 +49,7 @@ class SaberProImport implements ImportType
     public function import(array $row, int $line, Request $request): string
     {
         $row = $row + array_fill_keys(array_keys($this->columns()), null);
+        $row['documento'] = isset($row['documento']) ? (Document::normalize($row['documento']) ?: null) : null;
         $row['fecha_presentacion'] = isset($row['fecha_presentacion']) ? (StudentImport::parseDate($row['fecha_presentacion']) ?? $row['fecha_presentacion']) : null;
         foreach (array_keys($row) as $key) {
             if (is_string($row[$key]) && $key !== 'documento' && $key !== 'fecha_presentacion') {
@@ -80,7 +85,8 @@ class SaberProImport implements ImportType
         }
         $this->seen[$key] = $line;
 
-        $student = Student::where('documento', $row['documento'])->first();
+        $this->students ??= Document::studentIndex();
+        $student = ($id = $this->students[$row['documento']] ?? null) ? Student::find($id) : null;
         if (! $student) {
             throw new RowRejected("No existe un estudiante con el documento {$row['documento']}.");
         }

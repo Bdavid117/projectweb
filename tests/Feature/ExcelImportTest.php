@@ -17,6 +17,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CreatesStudents;
 use Tests\TestCase;
 
@@ -276,6 +277,82 @@ class ExcelImportTest extends TestCase
         $this->assertSame('2020-1', $log->valores_anteriores['cohorte']);
         $this->assertSame('2020-2', $log->valores_nuevos['cohorte']);
         $this->assertTrue(AuditLog::where('accion', 'estudiante_cuenta_actualizada_por_carga')->exists());
+    }
+
+    /** @return iterable<string, array{0: mixed}> el documento 103030123 tal como suele venir en una hoja real */
+    public static function spreadsheetDocuments(): iterable
+    {
+        yield 'número' => [103030123];
+        yield 'puntos de miles' => ['103.030.123'];
+        yield 'texto con .0' => ['103030123.0'];
+        yield 'cero a la izquierda' => ['0103030123'];
+        yield 'espacios' => ['103 030 123'];
+        yield 'espacio de no separación' => ["103030123\u{00A0}"];
+        yield 'prefijo de tipo' => ['CC 103030123'];
+    }
+
+    #[DataProvider('spreadsheetDocuments')]
+    public function test_an_existing_student_is_updated_however_the_document_is_written(mixed $document): void
+    {
+        $this->signInCoordinator();
+        $student = $this->makeStudent('3030123');
+        $students = Student::count();
+
+        $this->upload('estudiantes', $this->workbook([
+            self::STUDENT_HEADERS,
+            $this->studentRow(['documento' => $document, 'codigo' => '3030123', 'nombre' => $student->user->name, 'correo' => $student->user->email, 'cohorte' => '2020-1', 'ciudad' => 'Manizales']),
+        ]))->assertRedirect();
+
+        $batch = $this->lastBatch();
+        $this->assertSame([0, 1, 0], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error], json_encode($batch->rejections(), JSON_UNESCAPED_UNICODE));
+        $this->assertSame('Manizales', $student->fresh()->ciudad);
+        $this->assertSame($students, Student::count());
+    }
+
+    public function test_a_student_stored_with_dots_is_found_by_the_plain_document_and_the_document_is_cleaned(): void
+    {
+        $this->signInCoordinator();
+        $student = $this->makeStudent('3030123');
+        $student->forceFill(['documento' => '103.030.123'])->save();
+
+        $this->upload('estudiantes', $this->workbook([
+            self::STUDENT_HEADERS,
+            $this->studentRow(['documento' => '103030123', 'codigo' => '3030123', 'nombre' => $student->user->name, 'correo' => $student->user->email, 'cohorte' => '2020-1', 'ciudad' => 'Manizales']),
+        ]))->assertRedirect();
+
+        $this->assertSame([0, 1, 0], [$this->lastBatch()->filas_insertadas, $this->lastBatch()->filas_actualizadas, $this->lastBatch()->filas_error]);
+        $this->assertSame(['103030123', 'Manizales'], [$student->fresh()->documento, $student->fresh()->ciudad]);
+    }
+
+    public function test_new_students_are_stored_with_the_canonical_document_and_written_twice_is_a_repeat(): void
+    {
+        $this->signInCoordinator();
+
+        $this->upload('estudiantes', $this->workbook([
+            self::STUDENT_HEADERS,
+            $this->studentRow(['documento' => 'C.C. 1.088.000.001']),
+            $this->studentRow(['documento' => '1088000001', 'codigo' => '2026002', 'correo' => 'otra@unal.edu.co']),
+        ]))->assertRedirect();
+
+        $batch = $this->lastBatch();
+        $this->assertSame([1, 0, 1], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error]);
+        $this->assertTrue(Student::where('documento', '1088000001')->exists());
+        $this->assertSame('El documento 1088000001 ya aparece en la fila 2 de este archivo.', $batch->rejections()[0]['motivo']);
+    }
+
+    public function test_saber_pro_finds_the_student_however_the_document_is_written(): void
+    {
+        $this->signInCoordinator();
+        $student = $this->makeStudent('3030123');
+
+        $this->upload('saber-pro', $this->workbook([
+            self::SABER_HEADERS,
+            ['103.030.123', '2026-05-17', 165, null, null],
+            ['0103030123', '2025-05-17', 150, null, null],
+        ]))->assertRedirect();
+
+        $this->assertSame([2, 0, 0], [$this->lastBatch()->filas_insertadas, $this->lastBatch()->filas_actualizadas, $this->lastBatch()->filas_error]);
+        $this->assertSame(2, SaberProResult::where('student_id', $student->id)->count());
     }
 
     public function test_the_same_file_twice_does_not_duplicate_anyone(): void
