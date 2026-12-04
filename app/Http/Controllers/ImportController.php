@@ -60,10 +60,10 @@ class ImportController extends Controller
             return back()->withInput($request->only('tipo'))->withErrors(['archivo' => $e->getMessage()]);
         }
 
-        return redirect()->route('cargas.show', $batch)->with('status', sprintf(
+        return redirect()->route('cargas.show', $batch)->with('status', implode(' ', [sprintf(
             'Carga procesada: %d insertadas, %d actualizadas y %d rechazadas.',
             $batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error,
-        ));
+        ), ...$batch->notes()]));
     }
 
     public function show(Request $request, ImportBatch $carga): View
@@ -76,6 +76,7 @@ class ImportController extends Controller
             'batch' => $carga->load('user'),
             'typeLabel' => ImportTypes::label($carga->tipo),
             'rejections' => $carga->rejections(),
+            'notes' => $carga->notes(),
             'truncated' => $carga->rejectionsTruncated(),
         ]);
     }
@@ -97,8 +98,9 @@ class ImportController extends Controller
         $book = new Spreadsheet;
         $sheet = $book->getActiveSheet()->setTitle('Datos');
         $column = 1;
+        $columns = array_filter($type->columns(), fn (array $definition) => $definition['template'] ?? true);
 
-        foreach ($type->columns() as $name => $definition) {
+        foreach ($columns as $name => $definition) {
             $sheet->setCellValue([$column, 1], $name);
             $sheet->setCellValueExplicit([$column, 2], $definition['example'], DataType::TYPE_STRING);
             // Texto, para que Excel no convierta «2026-1» en una fecha ni recorte los ceros del documento.
@@ -112,7 +114,7 @@ class ImportController extends Controller
         $help = $book->createSheet()->setTitle('Instrucciones');
         $help->fromArray(['Columna', 'Obligatoria', 'Descripción'], null, 'A1');
         $row = 2;
-        foreach ($type->columns() as $name => $definition) {
+        foreach ($columns as $name => $definition) {
             $help->fromArray([$name, $definition['required'] ? 'Sí' : 'No', $definition['help']], null, 'A'.$row++);
         }
         $help->setCellValue('A'.($row + 1), 'La fila 2 de la hoja «Datos» es un EJEMPLO con datos inventados: bórrela o reemplácela con los datos reales. Si se sube sin cambios, se rechaza.');

@@ -13,9 +13,10 @@ interface ImportType
     public function label(): string;
 
     /**
-     * Columnas por nombre canónico. `aliases` son otros encabezados aceptados; `example` va en la plantilla.
+     * Columnas por nombre canónico. `aliases` son otros encabezados aceptados; `example` va en la plantilla. Con `template` en false
+     * la columna se lee si viene pero no se ofrece en la plantilla (columnas propias de otra exportación, como la del SIA).
      *
-     * @return array<string, array{required: bool, example: string, help: string, aliases?: list<string>}>
+     * @return array<string, array{required: bool, example: string, help: string, aliases?: list<string>, template?: bool}>
      */
     public function columns(): array;
 
@@ -27,4 +28,11 @@ interface ImportType
      * @throws RowRejected cuando la fila no puede guardarse; el mensaje es el motivo que verá Coordinación
      */
     public function import(array $row, int $line, Request $request): string;
+
+    /**
+     * Se llama una vez, después de la última fila: para lo que depende del archivo completo (por ejemplo, evaluar las alertas).
+     *
+     * @return list<string> avisos para el reporte del lote
+     */
+    public function finish(Request $request): array;
 }

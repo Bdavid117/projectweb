@@ -46,6 +46,11 @@ class SaberProImport implements ImportType
         return $columns;
     }
 
+    public function finish(Request $request): array
+    {
+        return [];
+    }
+
     public function import(array $row, int $line, Request $request): string
     {
         $row = $row + array_fill_keys(array_keys($this->columns()), null);

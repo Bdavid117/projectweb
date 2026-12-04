@@ -7,11 +7,11 @@ use App\Models\AcademicTerm;
 use App\Models\AuditLog;
 use App\Models\Student;
 use App\Models\SyncLog;
+use App\Support\AcademicValues;
 use App\Support\Document;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 /**
@@ -98,7 +98,7 @@ class AcademicSync
                 continue;
             }
 
-            $written += $this->apply($student, $this->values($validator->validated()), $term, $closed, $dryRun) ? 1 : 0;
+            $written += $this->apply($student, AcademicValues::values($validator->validated()), $term, $closed, $dryRun) ? 1 : 0;
         }
 
         foreach (array_slice($missing, 0, self::MAX_LISTED_ISSUES) as $document) {
@@ -230,57 +230,16 @@ class AcademicSync
         return true;
     }
 
-    /** @param  array<string, mixed>  $row */
+    /** @param  array<string, mixed>  $row una fila de la API, con sus nombres de campo */
     private function validator(array $row): ValidatorContract
     {
-        // El servicio entrega los números como texto («3.85»); se acepta también la coma decimal.
-        $data = [
-            'papa' => $this->number($row['PAPA'] ?? null),
-            'promedio_periodo' => $this->number($row['PROMEDIO_ACTUAL'] ?? null),
-            'cupo_creditos' => $this->number($row['CUPO_CREDITOS'] ?? null),
-            'porcentaje_avance' => $this->number($row['PORCENTAJE_AVANCE'] ?? null),
-            'numero_matricula' => $this->number($row['CANTIDAD_MATRICULAS'] ?? null),
-        ];
-
-        return Validator::make($data, [
-            'papa' => ['required', 'numeric', 'between:0,5'],
-            'promedio_periodo' => ['nullable', 'numeric', 'between:0,5'],
-            'cupo_creditos' => ['nullable', 'integer', 'between:0,60'],
-            'porcentaje_avance' => ['required', 'numeric', 'between:0,100'],
-            'numero_matricula' => ['nullable', 'integer', 'between:0,40'],
-        ], [
-            'required' => 'falta :attribute.',
-            'numeric' => ':attribute debe ser un número.',
-            'integer' => ':attribute debe ser un número entero.',
-            'between' => ':attribute está fuera de rango (:min a :max).',
-        ], [
-            'papa' => 'el PAPA', 'promedio_periodo' => 'el promedio actual', 'cupo_creditos' => 'el cupo de créditos',
-            'porcentaje_avance' => 'el porcentaje de avance', 'numero_matricula' => 'el número de matrículas',
+        return AcademicValues::validator([
+            'papa' => $row['PAPA'] ?? null,
+            'promedio_periodo' => $row['PROMEDIO_ACTUAL'] ?? null,
+            'cupo_creditos' => $row['CUPO_CREDITOS'] ?? null,
+            'porcentaje_avance' => $row['PORCENTAJE_AVANCE'] ?? null,
+            'numero_matricula' => $row['CANTIDAD_MATRICULAS'] ?? null,
         ]);
-    }
-
-    private function number(mixed $value): mixed
-    {
-        return is_string($value) ? (($trimmed = trim(str_replace(',', '.', $value))) === '' ? null : $trimmed) : $value;
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
-    private function values(array $data): array
-    {
-        $advance = round((float) $data['porcentaje_avance'], 2);
-
-        return [
-            'papa' => round((float) $data['papa'], 2),
-            'promedio_periodo' => isset($data['promedio_periodo']) ? round((float) $data['promedio_periodo'], 2) : null,
-            'cupo_creditos' => isset($data['cupo_creditos']) ? (int) $data['cupo_creditos'] : null,
-            // La API no entrega los créditos cursados: se derivan del avance y del total del plan (config/program.php).
-            'creditos_cursados' => (int) round($advance / 100 * (int) config('program.total_credits')),
-            'porcentaje_avance' => $advance,
-            'numero_matricula' => isset($data['numero_matricula']) ? (int) $data['numero_matricula'] : null,
-        ];
     }
 
     /** La sincronización la hace el sistema, no una persona: el autor queda vacío («Sistema» en la bitácora). */

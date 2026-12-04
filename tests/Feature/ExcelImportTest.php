@@ -3,14 +3,19 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Models\AcademicRecord;
+use App\Models\AcademicTerm;
+use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\ImportBatch;
 use App\Models\SaberProResult;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\ProgramMetrics;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -603,6 +608,175 @@ class ExcelImportTest extends TestCase
         $student = $this->makeStudent('3030123');
 
         $this->main("/estudiantes/{$student->id}")->assertSee('Resultados Saber Pro')->assertSee('Aún sin resultados registrados.');
+    }
+
+    // --- exportación del SIA («EstudiantesActivos.xlsx») ---------------------------------------------------------
+
+    private const SIA_HEADERS = ['PERIODO', 'SEDE', 'FACULTAD', 'COD_PLAN', 'PLAN', 'CONVENIO_PLAN', 'NIVEL', 'NOMBRE_LEGAL', 'APELLIDO1_LEGAL',
+        'APELLIDO2_LEGAL', 'T_DOCUMENTO', 'DOCUMENTO', 'EXPEDIENTE', 'CONVOCATORIA', 'APERTURA', 'ACCESO', 'SUBACCESO', 'MATRICULADO',
+        'CAUSA_BLOQUEO', 'FECHA_BLOQUEO', 'PERIODO_BLOQUEO', 'EDAD', 'SEXO_LEGAL', 'GENERO', 'LOGIN', 'CORREO', 'ESTRATO', 'PBM', 'MATRICULAS',
+        'TIPCOLEGIO', 'MODACADEMICA', 'ANO_TERMINACION_COLEGIO', 'NODO_INICIO', 'PROM_ACADEMICO_ACTUAL', 'PAPA', 'PERIODO_PAPA', 'AVANCE_CARRERA'];
+
+    /** Una fila con la forma de la exportación del SIA: nombres en mayúsculas, cohorte «2024-1S» y los números como números. */
+    private function siaRow(array $overrides = []): array
+    {
+        $row = $overrides + [
+            'PERIODO' => '2026-2S', 'SEDE' => 'BOGOTÁ', 'FACULTAD' => 'FACULTAD DE CIENCIAS ECONÓMICAS', 'COD_PLAN' => '3951', 'PLAN' => 'CONTADURÍA PÚBLICA',
+            'CONVENIO_PLAN' => 'NO', 'NIVEL' => 'PREGRADO', 'NOMBRE_LEGAL' => 'JORGE', 'APELLIDO1_LEGAL' => 'BELTRÁN', 'APELLIDO2_LEGAL' => 'ARIAS',
+            'T_DOCUMENTO' => 'CC', 'DOCUMENTO' => '1078721495', 'EXPEDIENTE' => 562521, 'CONVOCATORIA' => '2024-1S', 'APERTURA' => '2024-1S',
+            'ACCESO' => 'REGULAR DE PREGRADO', 'SUBACCESO' => 'ADMISIÓN REGULAR', 'MATRICULADO' => 'SI', 'CAUSA_BLOQUEO' => null,
+            'FECHA_BLOQUEO' => null, 'PERIODO_BLOQUEO' => null, 'EDAD' => 21, 'SEXO_LEGAL' => 'H', 'GENERO' => 'MASCULINO', 'LOGIN' => 'jbeltrana',
+            'CORREO' => 'jbeltrana@unal.edu.co', 'ESTRATO' => 1, 'PBM' => 58, 'MATRICULAS' => 6, 'TIPCOLEGIO' => 'OFICIAL', 'MODACADEMICA' => 'ACADÉMICO',
+            'ANO_TERMINACION_COLEGIO' => 2022, 'NODO_INICIO' => 'BOGOTÁ', 'PROM_ACADEMICO_ACTUAL' => 4.4, 'PAPA' => 3.84, 'PERIODO_PAPA' => '2026-1S',
+            'AVANCE_CARRERA' => 58.2,
+        ];
+
+        return array_map(fn (string $key) => $row[$key], self::SIA_HEADERS);
+    }
+
+    /** Como el archivo real: la primera fila está vacía y los encabezados van en la segunda. */
+    private function siaWorkbook(array ...$rows): UploadedFile
+    {
+        return $this->workbook([[], self::SIA_HEADERS, ...$rows], 'EstudiantesActivos.xlsx');
+    }
+
+    public function test_the_sia_export_creates_the_students_with_their_academic_record(): void
+    {
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        $this->signInCoordinator();
+        $term = AcademicTerm::where('codigo', '2026-2')->firstOrFail();
+
+        $this->upload('estudiantes', $this->siaWorkbook($this->siaRow()))->assertRedirect();
+
+        $batch = $this->lastBatch();
+        $this->assertSame([1, 0, 0], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error], json_encode($batch->rejections(), JSON_UNESCAPED_UNICODE));
+
+        $student = Student::where('documento', '1078721495')->firstOrFail();
+        $this->assertSame(['562521', '2024-1', 'activo', '2024-02-03'], [$student->codigo, $student->cohorte, $student->estado, $student->fecha_ingreso->format('Y-m-d')]);
+        $this->assertSame(['Jorge Beltrán Arias', 'jbeltrana@unal.edu.co'], [$student->user->name, $student->user->email]);
+
+        $record = AcademicRecord::where('student_id', $student->id)->where('term_id', $term->id)->firstOrFail();
+        $this->assertEquals([3.84, 4.4, 58.2, 6], [(float) $record->papa, (float) $record->promedio_periodo, (float) $record->porcentaje_avance, $record->numero_matricula]);
+        $this->assertSame(93, $record->creditos_cursados, 'Los créditos se derivan del avance (58,2 % de 160).');
+        $this->assertTrue(AuditLog::where('accion', 'historia_academica_cargada')->where('auditable_id', $record->id)->exists());
+        Carbon::setTestNow();
+    }
+
+    public function test_reloading_the_sia_export_updates_the_record_of_the_same_period_instead_of_duplicating(): void
+    {
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        $this->signInCoordinator();
+
+        $this->upload('estudiantes', $this->siaWorkbook($this->siaRow()));
+        $this->upload('estudiantes', $this->siaWorkbook($this->siaRow(['PAPA' => 3.91, 'AVANCE_CARRERA' => 61])));
+
+        $student = Student::where('documento', '1078721495')->firstOrFail();
+        $this->assertSame([0, 1, 0], [$this->lastBatch()->filas_insertadas, $this->lastBatch()->filas_actualizadas, $this->lastBatch()->filas_error]);
+        $this->assertSame(1, AcademicRecord::where('student_id', $student->id)->count());
+        $this->assertEquals(3.91, (float) AcademicRecord::where('student_id', $student->id)->value('papa'));
+        Carbon::setTestNow();
+    }
+
+    public function test_the_state_comes_from_enrolment_blocks_and_a_low_papa(): void
+    {
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        $this->signInCoordinator();
+
+        $this->upload('estudiantes', $this->siaWorkbook(
+            $this->siaRow(),
+            $this->siaRow(['DOCUMENTO' => '2', 'EXPEDIENTE' => 2, 'CORREO' => 'b@unal.edu.co', 'MATRICULADO' => 'NO']),
+            $this->siaRow(['DOCUMENTO' => '3', 'EXPEDIENTE' => 3, 'CORREO' => 'c@unal.edu.co', 'CAUSA_BLOQUEO' => 'DEUDA CON LA UNIVERSIDAD']),
+            $this->siaRow(['DOCUMENTO' => '4', 'EXPEDIENTE' => 4, 'CORREO' => 'd@unal.edu.co', 'PAPA' => 2.9]),
+        ))->assertRedirect();
+
+        $this->assertSame(
+            ['1078721495' => 'activo', '2' => 'en_riesgo', '3' => 'en_riesgo', '4' => 'en_riesgo'],
+            Student::whereIn('documento', ['1078721495', '2', '3', '4'])->orderBy('id')->pluck('estado', 'documento')->all(),
+        );
+        Carbon::setTestNow();
+    }
+
+    public function test_the_upload_refreshes_the_charts_and_raises_the_alerts(): void
+    {
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        $this->signInCoordinator();
+        $histogram = fn () => array_sum(array_column(app(ProgramMetrics::class)->indicators()['papaHistogram'], 'count'));
+        $before = $histogram();
+        $alerts = Alert::count();
+
+        $response = $this->upload('estudiantes', $this->siaWorkbook(
+            $this->siaRow(),
+            $this->siaRow(['DOCUMENTO' => '4', 'EXPEDIENTE' => 4, 'CORREO' => 'd@unal.edu.co', 'PAPA' => 2.9]),
+        ))->assertRedirect();
+
+        // Las reglas se evalúan sobre todo el programa: también avisan de lo que ya les tocaba a otros estudiantes.
+        $created = Alert::count() - $alerts;
+        $this->assertGreaterThanOrEqual(1, $created);
+        $response->assertSessionHas('status', fn (string $status) => str_contains($status, 'Historia académica del periodo 2026-2: 2 registros.')
+            && str_contains($status, $created === 1 ? '1 alerta nueva.' : "{$created} alertas nuevas."));
+        $this->assertSame(['Historia académica del periodo 2026-2: 2 registros.', $created === 1 ? '1 alerta nueva.' : "{$created} alertas nuevas."], $this->lastBatch()->notes());
+        $this->get('/admin/cargas/'.$this->lastBatch()->id)->assertSee('Historia académica del periodo 2026-2: 2 registros.');
+
+        $this->assertSame($before + 2, $histogram());
+        $low = Student::where('documento', '4')->firstOrFail();
+        $this->assertTrue(Alert::where('student_id', $low->id)->where('tipo', 'papa_bajo')->where('atendida', false)->exists());
+        $this->get('/indicadores')->assertOk();
+        $this->get('/panel')->assertOk();
+        Carbon::setTestNow();
+    }
+
+    public function test_a_newly_admitted_student_without_papa_is_loaded_without_an_academic_record(): void
+    {
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        $this->signInCoordinator();
+
+        $this->upload('estudiantes', $this->siaWorkbook($this->siaRow(['CONVOCATORIA' => '2026-2S', 'PAPA' => null, 'PROM_ACADEMICO_ACTUAL' => null, 'PERIODO_PAPA' => null, 'AVANCE_CARRERA' => 0, 'MATRICULAS' => 1])));
+
+        $student = Student::where('documento', '1078721495')->firstOrFail();
+        $this->assertSame([1, 0, 0], [$this->lastBatch()->filas_insertadas, $this->lastBatch()->filas_actualizadas, $this->lastBatch()->filas_error]);
+        $this->assertSame(['2026-2', 'activo'], [$student->cohorte, $student->estado]);
+        $this->assertFalse(AcademicRecord::where('student_id', $student->id)->exists());
+        Carbon::setTestNow();
+    }
+
+    public function test_bad_academic_values_or_an_unknown_period_reject_only_that_row(): void
+    {
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        $this->signInCoordinator();
+
+        $this->upload('estudiantes', $this->siaWorkbook(
+            $this->siaRow(['PAPA' => 7.5]),
+            $this->siaRow(['DOCUMENTO' => '2', 'EXPEDIENTE' => 2, 'CORREO' => 'b@unal.edu.co', 'PERIODO' => '2031-1S']),
+            $this->siaRow(['DOCUMENTO' => '3', 'EXPEDIENTE' => 3, 'CORREO' => 'c@unal.edu.co']),
+        ))->assertRedirect();
+
+        $batch = $this->lastBatch();
+        $this->assertSame([1, 0, 2], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error]);
+        $reasons = collect($batch->rejections())->pluck('motivo', 'fila');
+        $this->assertStringContainsString('El PAPA está fuera de rango', $reasons[3]);
+        $this->assertSame('El periodo 2031-1 no existe: créelo en «Catálogos» antes de cargar.', $reasons[4]);
+        $this->assertFalse(Student::where('documento', '1078721495')->exists(), 'Una fila rechazada no deja al estudiante a medias.');
+        Carbon::setTestNow();
+    }
+
+    public function test_the_header_row_is_found_below_title_rows_and_far_columns_are_read(): void
+    {
+        $this->signInCoordinator();
+        // 34 columnas ajenas delante: las de la carga quedan de la AI en adelante, más allá de la columna 30.
+        $extra = array_map(fn (int $i) => 'extra_'.$i, range(1, 34));
+
+        $this->upload('estudiantes', $this->workbook([
+            ['Listado oficial de estudiantes'],
+            [],
+            [...$extra, ...self::STUDENT_HEADERS],
+            [...array_fill(0, 34, 'x'), ...$this->studentRow()],
+            [...array_fill(0, 34, 'x'), ...$this->studentRow(['documento' => 'malo!', 'codigo' => '2026002', 'correo' => 'otra@unal.edu.co'])],
+        ]))->assertRedirect();
+
+        $batch = $this->lastBatch();
+        $this->assertSame([1, 0, 1], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error]);
+        $this->assertTrue(Student::where('documento', '1088000001')->exists());
+        $this->assertSame(5, $batch->rejections()[0]['fila'], 'La fila del reporte es la del archivo, contando las de título.');
     }
 
     public function test_an_unknown_batch_is_a_404(): void

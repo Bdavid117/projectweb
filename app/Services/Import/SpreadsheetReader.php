@@ -8,14 +8,18 @@ use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 use Throwable;
 
 /**
- * Lee la primera hoja de un .xlsx y entrega las filas con el nombre canónico de cada columna.
+ * Lee la primera hoja de un .xlsx y entrega las filas con el nombre canónico de cada columna. Los encabezados pueden estar debajo
+ * de filas de título o vacías (la exportación del SIA los trae en la fila 2): se toman de la primera de las HEADER_SEARCH_ROWS filas
+ * que tenga todas las columnas obligatorias.
  *
  * El archivo es entrada no confiable: se leen solo los valores (`setReadDataOnly`), las fórmulas NUNCA se calculan y solo
  * se cargan las primeras filas y columnas, de modo que una hoja enorme no agote la memoria.
  */
 class SpreadsheetReader
 {
-    private const MAX_COLUMNS = 30;
+    private const MAX_COLUMNS = 60;
+
+    private const HEADER_SEARCH_ROWS = 10;
 
     /** @return list<array{line: int, data: array<string, ?string>}> */
     public static function read(string $path, ImportType $type): array
@@ -25,7 +29,7 @@ class SpreadsheetReader
         try {
             $reader = IOFactory::createReader('Xlsx');
             $reader->setReadDataOnly(true);
-            $reader->setReadFilter(self::filter($maxRows + 3, self::MAX_COLUMNS));
+            $reader->setReadFilter(self::filter($maxRows + self::HEADER_SEARCH_ROWS + 1, self::MAX_COLUMNS));
             $spreadsheet = $reader->load($path);
             $table = $spreadsheet->getSheet(0)->toArray(null, false, false, false);
             // PhpSpreadsheet deja referencias circulares entre libro y hojas: sin esto la memoria no se libera hasta el final del proceso.
@@ -35,8 +39,8 @@ class SpreadsheetReader
             throw new ImportFileException('No se pudo leer el archivo. Verifique que sea un libro de Excel (.xlsx) sin protección con contraseña.');
         }
 
-        $header = array_shift($table);
-        $map = self::columnMap(is_array($header) ? $header : [], $type);
+        [$headerIndex, $map] = self::locateHeader($table, $type);
+        $table = array_slice($table, $headerIndex + 1);
 
         $rows = [];
         foreach ($table as $offset => $cells) {
@@ -49,7 +53,7 @@ class SpreadsheetReader
                 continue;
             }
 
-            $rows[] = ['line' => $offset + 2, 'data' => $data];
+            $rows[] = ['line' => $headerIndex + $offset + 2, 'data' => $data];
         }
 
         if ($rows === []) {
@@ -70,6 +74,33 @@ class SpreadsheetReader
         $text = strtr($text, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
 
         return trim((string) preg_replace('/[^a-z0-9]+/', '_', $text), '_');
+    }
+
+    /**
+     * La primera fila (de las HEADER_SEARCH_ROWS primeras) con todas las columnas obligatorias. Si ninguna las tiene, el error
+     * nombra las que faltan en la primera fila con contenido.
+     *
+     * @return array{0: int, 1: array<string, int>} índice de la fila de encabezados y nombre canónico => índice de columna
+     */
+    private static function locateHeader(array $table, ImportType $type): array
+    {
+        $first = null;
+
+        foreach (array_slice($table, 0, self::HEADER_SEARCH_ROWS) as $index => $cells) {
+            if (! is_array($cells) || array_filter($cells, fn ($cell) => $cell !== null && trim((string) $cell) !== '') === []) {
+                continue;
+            }
+
+            $first ??= $index;
+
+            try {
+                return [$index, self::columnMap($cells, $type)];
+            } catch (ImportFileException) {
+                continue;
+            }
+        }
+
+        return [$first ?? 0, self::columnMap(is_array($table[$first ?? 0] ?? null) ? $table[$first ?? 0] : [], $type)];
     }
 
     /** @return array<string, int> nombre canónico => índice de columna */
@@ -102,7 +133,7 @@ class SpreadsheetReader
         }
 
         if ($missing !== []) {
-            throw new ImportFileException('Faltan columnas obligatorias en la primera fila: '.implode(', ', $missing).'. Descargue la plantilla para ver los encabezados esperados.');
+            throw new ImportFileException('Faltan columnas obligatorias en la fila de encabezados: '.implode(', ', $missing).'. Descargue la plantilla para ver los encabezados esperados.');
         }
 
         return $map;
