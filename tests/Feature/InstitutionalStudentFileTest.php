@@ -5,15 +5,19 @@ namespace Tests\Feature;
 use App\Enums\Role;
 use App\Models\AcademicRecord;
 use App\Models\AcademicTerm;
+use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\ImportBatch;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Sync\AcademicSync;
+use App\Support\AlertRules;
 use App\Support\TermCode;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -252,12 +256,12 @@ class InstitutionalStudentFileTest extends TestCase
 
     // --- datos académicos -----------------------------------------------------------------------------------------------
 
-    public function test_the_academic_columns_beyond_the_30th_are_read_into_the_period_of_the_papa(): void
+    public function test_the_academic_columns_beyond_the_30th_are_read_into_the_period_of_the_report(): void
     {
         $this->upload($this->report([$this->row()]))->assertRedirect();
 
         $record = AcademicRecord::where('student_id', Student::firstWhere('documento', '1088000101')->id)->firstOrFail();
-        $this->assertSame($this->term('2026-1')->id, $record->term_id, 'PERIODO_PAPA dice a qué periodo pertenece.');
+        $this->assertSame($this->term('2026-2')->id, $record->term_id, 'PERIODO, no PERIODO_PAPA: el mismo periodo donde la API guarda esta foto.');
         $this->assertEquals(3.85, $record->papa);
         $this->assertEquals(3.90, $record->promedio_periodo);
         $this->assertEquals(60.5, $record->porcentaje_avance);
@@ -308,7 +312,7 @@ class InstitutionalStudentFileTest extends TestCase
         $this->upload($this->report([
             $this->row(['DOCUMENTO' => 1088000151, 'EXPEDIENTE' => 41, 'CORREO' => 'e1@unal.edu.co', 'PAPA' => 7.2]),
             $this->row(['DOCUMENTO' => 1088000152, 'EXPEDIENTE' => 42, 'CORREO' => 'e2@unal.edu.co', 'AVANCE_CARRERA' => 140]),
-            $this->row(['DOCUMENTO' => 1088000153, 'EXPEDIENTE' => 43, 'CORREO' => 'e3@unal.edu.co', 'PERIODO_PAPA' => '2040-1']),
+            $this->row(['DOCUMENTO' => 1088000153, 'EXPEDIENTE' => 43, 'CORREO' => 'e3@unal.edu.co', 'PERIODO' => '2040-1']),
             $this->row(['DOCUMENTO' => 1088000154, 'EXPEDIENTE' => 44, 'CORREO' => 'e4@unal.edu.co', 'PAPA' => 'abc']),
         ]))->assertRedirect();
 
@@ -321,13 +325,31 @@ class InstitutionalStudentFileTest extends TestCase
         $this->assertStringContainsString('Catálogos', $reasons);
     }
 
-    public function test_without_a_papa_period_the_one_that_covers_today_is_used(): void
+    public function test_without_a_period_the_one_that_covers_today_is_used(): void
     {
         Carbon::setTestNow('2026-11-20');
-        $this->upload($this->report([$this->row(['PERIODO_PAPA' => null])]))->assertRedirect();
+        $this->upload($this->report([$this->row(['PERIODO' => null])]))->assertRedirect();
         Carbon::setTestNow();
 
         $this->assertSame($this->term('2026-2')->id, AcademicRecord::where('student_id', Student::firstWhere('documento', '1088000101')->id)->firstOrFail()->term_id);
+    }
+
+    public function test_the_report_and_the_api_write_the_same_period_so_no_false_no_progress_alert_appears(): void
+    {
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        config(['services.institutional_api' => ['url' => 'https://api.test/estudiantes', 'token' => '', 'timeout' => 5, 'retries' => 0, 'retry_sleep_ms' => 0]]);
+        Http::fake(['api.test/*' => Http::response(['data' => [[
+            'DOCUMENTO' => '1088000101', 'PAPA' => '3.85', 'PROMEDIO_ACTUAL' => '3.90', 'PORCENTAJE_AVANCE' => '60.50', 'CANTIDAD_MATRICULAS' => '5',
+        ]]])]);
+
+        $this->upload($this->report([$this->row()]))->assertRedirect();
+        app(AcademicSync::class)->run();
+
+        $student = Student::firstWhere('documento', '1088000101');
+        $this->assertSame(1, AcademicRecord::where('student_id', $student->id)->count(), 'La API actualiza el registro de la carga; no abre otro periodo con la misma foto.');
+        app(AlertRules::class)->run();
+        $this->assertFalse(Alert::where('student_id', $student->id)->where('tipo', 'matricula_sin_avance')->exists());
+        Carbon::setTestNow();
     }
 
     // --- archivo ---------------------------------------------------------------------------------------------------------

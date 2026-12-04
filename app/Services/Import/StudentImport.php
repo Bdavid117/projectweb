@@ -28,8 +28,10 @@ use Throwable;
  * Además de la plantilla, entiende el reporte institucional «Estudiantes activos» (mokup/EstudiantesActivos.xlsx) tal como se descarga:
  *  - EXPEDIENTE es el código; CONVOCATORIA, la cohorte (APERTURA como respaldo); CORREO, el correo.
  *  - El nombre viene partido (NOMBRE_LEGAL, APELLIDO1_LEGAL, APELLIDO2_LEGAL) y se junta en «Nombre Apellido1 Apellido2».
- *  - PAPA, PROM_ACADEMICO_ACTUAL, AVANCE_CARRERA, MATRICULAS y PERIODO_PAPA crean el registro académico de ese periodo si todavía no
- *    existe; el que ya existe NO se sobrescribe (lo actualiza la sincronización con la API).
+ *  - PAPA, PROM_ACADEMICO_ACTUAL, AVANCE_CARRERA y MATRICULAS crean el registro académico del periodo PERIODO si todavía no existe;
+ *    el que ya existe NO se sobrescribe (lo actualiza la sincronización con la API). Es el mismo periodo donde la API guarda esa misma
+ *    foto: si el PAPA fuera a PERIODO_PAPA (el semestre anterior), la API repetiría los valores en el siguiente y las alertas leerían
+ *    «sin avance» en todo el programa; además el panel, que muestra el periodo más reciente con datos, no cambiaría con la carga.
  *  - Sin columna «estado», MATRICULADO, CAUSA_BLOQUEO y el PAPA lo deciden: sin matrícula, bloqueado o con PAPA bajo, en riesgo.
  *  - Las demás columnas (estrato, PBM, acceso, edad, sexo…) no tienen dónde guardarse en el programa: se ignoran.
  *
@@ -80,7 +82,7 @@ class StudentImport implements ImportType
             'promedio_periodo' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Promedio del periodo, de 0 a 5.', 'aliases' => ['prom_academico_actual', 'promedio_actual', 'promedio_academico_actual']],
             'porcentaje_avance' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Avance de la carrera, de 0 a 100.', 'aliases' => ['avance_carrera', 'avance']],
             'numero_matricula' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Número de matrículas.', 'aliases' => ['matriculas', 'cantidad_matriculas', 'numero_de_matriculas']],
-            'periodo_papa' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Periodo al que pertenece el PAPA.', 'aliases' => ['periodo_del_papa']],
+            'periodo' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Periodo del reporte: ahí se guarda la historia académica, como en la sincronización con la API.', 'aliases' => ['periodo_academico']],
             'matriculado' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'SI o NO. Sin matrícula, el estado es en_riesgo.'],
             'causa_bloqueo' => ['required' => false, 'extra' => true, 'example' => '', 'help' => 'Con una causa de bloqueo, el estado es en_riesgo.'],
         ];
@@ -180,7 +182,7 @@ class StudentImport implements ImportType
 
     /**
      * Datos académicos de la fila listos para guardar, o null si la fila no los trae. Sin PAPA no hay registro (la columna es obligatoria).
-     * El periodo es el de PERIODO_PAPA; sin él, el que cubre hoy. Todo se valida aquí, antes de escribir nada.
+     * El periodo es el de PERIODO; sin él, el que cubre hoy (el mismo criterio de la sincronización con la API). Todo se valida aquí, antes de escribir nada.
      *
      * @return array{term: AcademicTerm, values: array<string, mixed>}|null
      */
@@ -190,12 +192,12 @@ class StudentImport implements ImportType
             return null;
         }
 
-        if ($row['periodo_papa'] !== null) {
-            $code = TermCode::parse($row['periodo_papa']) ?? throw new RowRejected("El periodo del PAPA «{$row['periodo_papa']}» no tiene el formato AAAA-1 o AAAA-2.");
+        if ($row['periodo'] !== null) {
+            $code = TermCode::parse($row['periodo']) ?? throw new RowRejected("El periodo «{$row['periodo']}» no tiene el formato AAAA-1 o AAAA-2.");
             $term = AcademicTerm::where('codigo', $code)->first() ?? throw new RowRejected("El periodo {$code} no existe: créelo en «Catálogos» o corrija la fila.");
         } else {
             $term = AcademicTerm::whereDate('fecha_inicio', '<=', today())->orderByDesc('fecha_inicio')->first()
-                ?? throw new RowRejected('No hay un periodo vigente donde guardar el PAPA: indique PERIODO_PAPA o cree el periodo en «Catálogos».');
+                ?? throw new RowRejected('No hay un periodo vigente donde guardar el PAPA: indique PERIODO o cree el periodo en «Catálogos».');
         }
 
         $advance = $row['porcentaje_avance'] === null ? null : round((float) $row['porcentaje_avance'], 2);

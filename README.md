@@ -149,7 +149,7 @@ Cómo se usa: los estudiantes se cruzan **por documento** (sin espacios, puntos 
 | `NOMBRE_LEGAL` + `APELLIDO1_LEGAL` + `APELLIDO2_LEGAL` | Nombre («Nombre Apellido1 Apellido2»; si viene en MAYÚSCULAS se normaliza) |
 | `CORREO` | Correo de la cuenta (obligatorio; una fila sin correo se rechaza) |
 | `CONVOCATORIA` (o `APERTURA`) | Cohorte; se lee «2022-1», «2022-1S», «20221», «2022-II»… |
-| `PAPA`, `PROM_ACADEMICO_ACTUAL`, `AVANCE_CARRERA`, `MATRICULAS`, `PERIODO_PAPA` | Registro académico del periodo `PERIODO_PAPA`, **si todavía no existe** (sin PAPA no se crea). Uno ya existente no se sobrescribe: lo actualiza la sincronización con la API |
+| `PAPA`, `PROM_ACADEMICO_ACTUAL`, `AVANCE_CARRERA`, `MATRICULAS`, `PERIODO` | Registro académico del periodo `PERIODO` (sin esa columna, el periodo que cubre hoy), **si todavía no existe** (sin PAPA no se crea). Uno ya existente no se sobrescribe: lo actualiza la sincronización con la API. Es el mismo periodo donde la API guarda esa foto; `PERIODO_PAPA` se ignora, porque guardar el PAPA en el semestre anterior haría que la API repitiera los valores en el siguiente y las alertas leyeran «sin avance» |
 | `MATRICULADO`, `CAUSA_BLOQUEO` | Estado: sin matrícula, con causa de bloqueo o con PAPA menor que 3,0, **en riesgo**; si no, activo. No cambia a quien está en intercambio o egresado |
 | `COD_PLAN` | Solo para filtrar: con `PROGRAM_PLAN_CODES=3068` en el `.env` se rechazan los estudiantes de otros planes |
 | El resto (`ESTRATO`, `PBM`, `ACCESO`, `EDAD`, `SEXO_LEGAL`, `TIPCOLEGIO`…) | Se ignoran: el programa no tiene dónde guardarlos y no se guardan |
