@@ -50,6 +50,14 @@ class ImportRunner
             }
         }
 
+        // Lo que corre al final no debe tumbar la carga: las filas ya están guardadas.
+        try {
+            $notes = $type->finish($request);
+        } catch (Throwable $e) {
+            report($e);
+            $notes = ['Las filas se guardaron, pero no se pudo completar el cierre de la carga (por ejemplo, la evaluación de alertas).'];
+        }
+
         $batch = ImportBatch::create([
             'tipo' => $type->key(),
             'archivo' => Str::limit(basename(str_replace('\\', '/', $originalName)), 250, ''),
@@ -58,7 +66,7 @@ class ImportRunner
             'filas_actualizadas' => $updated,
             'filas_ok' => $inserted + $updated,
             'filas_error' => $rejected,
-            'log' => json_encode(['rechazos' => $rejections, 'truncado' => $rejected > count($rejections)], JSON_UNESCAPED_UNICODE),
+            'log' => json_encode(['rechazos' => $rejections, 'truncado' => $rejected > count($rejections), 'avisos' => $notes], JSON_UNESCAPED_UNICODE),
         ]);
 
         Audit::log($request, $batch, 'carga_realizada', [], [

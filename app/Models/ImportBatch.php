@@ -19,6 +19,14 @@ class ImportBatch extends Model
         return is_array($decoded['rechazos'] ?? null) ? $decoded['rechazos'] : [];
     }
 
+    /** Avisos del cierre de la carga («Historia académica del periodo 2026-2: 450 registros.», «3 alertas nuevas.»). */
+    public function notes(): array
+    {
+        $decoded = json_decode((string) $this->log, true);
+
+        return is_array($decoded['avisos'] ?? null) ? array_values(array_filter($decoded['avisos'], 'is_string')) : [];
+    }
+
     /** True si hubo más rechazos que los que se guardaron en el detalle. */
     public function rejectionsTruncated(): bool
     {

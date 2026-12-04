@@ -120,6 +120,41 @@ class AcademicSyncTest extends TestCase
         $this->assertNotNull($this->record($student, $this->open));
     }
 
+    /** @return iterable<string, array{0: mixed}> el documento 103030123 tal como podría llegar de la API */
+    public static function apiDocuments(): iterable
+    {
+        yield 'número JSON' => [103030123];
+        yield 'número JSON con decimales' => [103030123.0];
+        yield 'texto con .0' => ['103030123.0'];
+        yield 'espacio de no separación' => ["103030123\u{00A0}"];
+        yield 'cero a la izquierda' => ['0103030123'];
+        yield 'prefijo de tipo' => ['CC103030123'];
+        yield 'puntos de miles' => ['103.030.123'];
+    }
+
+    #[DataProvider('apiDocuments')]
+    public function test_the_api_document_is_recognized_however_it_is_written(mixed $document): void
+    {
+        $student = $this->student();
+        $this->api([$this->row('x', ['DOCUMENTO' => $document])]);
+
+        $log = $this->sync();
+
+        $this->assertSame('ok', $log->estado, (string) $log->mensaje_error);
+        $this->assertStringContainsString('Coinciden: 1', $log->mensaje_error);
+        $this->assertNotNull($this->record($student, $this->open));
+    }
+
+    public function test_the_command_finds_the_student_however_the_document_is_typed(): void
+    {
+        $student = $this->student();
+        $this->api([$this->row($student->documento)]);
+
+        $this->artisan('academico:sincronizar', ['--estudiante' => '103.030.123'])->assertSuccessful();
+
+        $this->assertNotNull($this->record($student, $this->open));
+    }
+
     public function test_an_earlier_period_is_never_touched(): void
     {
         $student = $this->student();

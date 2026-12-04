@@ -29,4 +29,11 @@ interface ImportType
      * @throws RowRejected cuando la fila no puede guardarse; el mensaje es el motivo que verá Coordinación
      */
     public function import(array $row, int $line, Request $request): string;
+
+    /**
+     * Se llama una vez, después de la última fila: para lo que depende del archivo completo (por ejemplo, evaluar las alertas).
+     *
+     * @return list<string> avisos para el reporte del lote
+     */
+    public function finish(Request $request): array;
 }

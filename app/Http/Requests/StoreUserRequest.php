@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\Role;
+use App\Support\Document;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -21,6 +22,13 @@ class StoreUserRequest extends FormRequest
 
         if (is_string($email)) {
             $this->merge(['email' => Str::lower(trim($email))]);
+        }
+
+        // El mismo documento que usan las cargas y la API: así «1.088.000.001» no entra como un estudiante distinto de 1088000001.
+        $document = $this->input('documento');
+
+        if (is_string($document) && trim($document) !== '') {
+            $this->merge(['documento' => Document::normalize($document) ?: $document]);
         }
     }
 

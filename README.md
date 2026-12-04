@@ -144,16 +144,17 @@ Cómo se usa: los estudiantes se cruzan **por documento** (sin espacios, puntos 
 
 | Columna del reporte | Qué se hace con ella |
 |---|---|
-| `DOCUMENTO` | Documento, la llave de la carga |
+| `DOCUMENTO` | Documento, la llave de la carga. Se compara sin puntos, espacios, guiones, «.0», ceros a la izquierda ni prefijo `CC`/`TI`/`CE` |
 | `EXPEDIENTE` | Código del estudiante |
 | `NOMBRE_LEGAL` + `APELLIDO1_LEGAL` + `APELLIDO2_LEGAL` | Nombre («Nombre Apellido1 Apellido2»; si viene en MAYÚSCULAS se normaliza) |
 | `CORREO` | Correo de la cuenta (obligatorio; una fila sin correo se rechaza) |
 | `CONVOCATORIA` (o `APERTURA`) | Cohorte; se lee «2022-1», «2022-1S», «20221», «2022-II»… |
-| `PAPA`, `PROM_ACADEMICO_ACTUAL`, `AVANCE_CARRERA`, `MATRICULAS`, `PERIODO_PAPA` | Registro académico del periodo `PERIODO_PAPA`, **si todavía no existe** (sin PAPA no se crea). Uno ya existente no se sobrescribe: lo actualiza la sincronización con la API |
+| `PAPA`, `PROM_ACADEMICO_ACTUAL`, `AVANCE_CARRERA`, `MATRICULAS`, `PERIODO` | Registro académico del periodo `PERIODO` (sin esa columna, el periodo que cubre hoy), **si todavía no existe** (sin PAPA no se crea). Uno ya existente no se sobrescribe: lo actualiza la sincronización con la API. Es el mismo periodo donde la API guarda esa foto; `PERIODO_PAPA` se ignora, porque guardar el PAPA en el semestre anterior haría que la API repitiera los valores en el siguiente y las alertas leyeran «sin avance» |
+| `MATRICULADO`, `CAUSA_BLOQUEO` | Estado: sin matrícula, con causa de bloqueo o con PAPA menor que 3,0, **en riesgo**; si no, activo. No cambia a quien está en intercambio o egresado |
 | `COD_PLAN` | Solo para filtrar: con `PROGRAM_PLAN_CODES=3068` en el `.env` se rechazan los estudiantes de otros planes |
 | El resto (`ESTRATO`, `PBM`, `ACCESO`, `EDAD`, `SEXO_LEGAL`, `TIPCOLEGIO`…) | Se ignoran: el programa no tiene dónde guardarlos y no se guardan |
 
-Los rechazos citan la fila tal como se ve en Excel. Si el reporte trae a toda la facultad, defina `PROGRAM_PLAN_CODES` antes de subirlo.
+Los rechazos citan la fila tal como se ve en Excel. Si el reporte trae a toda la facultad, defina `PROGRAM_PLAN_CODES` antes de subirlo. Si la carga creó historia académica, al terminar evalúa las alertas tempranas; el detalle del lote dice cuántos registros se crearon por periodo y cuántas alertas nuevas hubo. El panel y los indicadores muestran el periodo más reciente con historia académica, así que el reporte de un periodo nuevo los actualiza con la sola carga.
 
 **API de pruebas.** `tools/mock-api/` imita ese mismo servicio con datos inventados, para desarrollar sin la real. Se arranca en una terminal aparte y **cada consulta que reciba se imprime ahí**: si sincroniza y no aparece nada, la información no está llegando. Para usarla, ponga `INSTITUTIONAL_API_URL=http://127.0.0.1:8002/estudiantes`.
 

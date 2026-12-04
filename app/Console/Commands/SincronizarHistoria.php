@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Student;
 use App\Services\Sync\AcademicSync;
+use App\Support\Document;
 use Illuminate\Console\Command;
 
 class SincronizarHistoria extends Command
@@ -19,7 +19,7 @@ class SincronizarHistoria extends Command
         $only = null;
 
         if (filled($this->option('estudiante'))) {
-            $only = Student::where('documento', (string) $this->option('estudiante'))->first();
+            $only = Document::findStudent((string) $this->option('estudiante'));
 
             if (! $only) {
                 $this->error('No hay un estudiante con el documento «'.$this->option('estudiante').'».');

@@ -12,6 +12,14 @@
             @endforeach
         </dl>
 
+        @if($notes !== [])
+            <ul class="flex flex-col gap-1.5 rounded-[var(--radius-lg)] border border-[var(--trz-linea)] bg-[var(--trz-superficie)] p-5 text-[15px] text-[var(--trz-tinta)]">
+                @foreach($notes as $note)
+                    <li class="flex items-start gap-2"><x-ui-icon name="circle-check" class="mt-0.5 h-4 w-4 shrink-0 text-[var(--trz-texto-2)]" />{{ $note }}</li>
+                @endforeach
+            </ul>
+        @endif
+
         <x-section title="Filas rechazadas" note="El número es la fila del archivo de Excel. Corrija esas filas y vuelva a cargar solo ellas: las que ya se guardaron no se duplican.">
             @if(count($rejections) === 0)
                 <x-empty-state kind="cargas" title="Ninguna fila fue rechazada." text="Todas las filas del archivo se guardaron." />
