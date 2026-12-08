@@ -7,6 +7,7 @@ use App\Models\AcademicTerm;
 use App\Models\AuditLog;
 use App\Models\Student;
 use App\Models\SyncLog;
+use App\Support\Document;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -118,7 +119,7 @@ class AcademicSync
 
         $summary = sprintf(
             'API: %d estudiantes · Programa: %d · Coinciden: %d · Solo en la API: %d · Solo en el programa: %d',
-            count($byDocument), $students->count(), $matched, $only ? 0 : max(0, count($byDocument) - $matched), count($missing),
+            count($byDocument), $students->count(), $matched, $only ? 0 : $this->apiOnly($byDocument), count($missing),
         );
 
         // Periodo ya terminado y ninguno por venir: la foto de hoy no tiene dónde ir y lo cerrado no se toca. Durante unas vacaciones,
@@ -152,7 +153,7 @@ class AcademicSync
         $withoutDocument = 0;
 
         foreach ($rows as $row) {
-            $document = self::normalize(isset($row['DOCUMENTO']) ? (string) $row['DOCUMENTO'] : null);
+            $document = self::normalize($row['DOCUMENTO'] ?? null);
 
             if ($document === '') {
                 $withoutDocument++;
@@ -172,10 +173,23 @@ class AcademicSync
         return [$byDocument, $duplicates, $withoutDocument];
     }
 
-    /** Documento sin espacios, puntos ni guiones y en mayúsculas: «1.088.000-001» y «1088000001» son el mismo. */
-    public static function normalize(?string $document): string
+    /**
+     * Documentos de la API que no son de ningún estudiante del programa. Los egresados no se sincronizan, pero SÍ son del programa:
+     * no cuentan como «solo en la API» (antes sí, y el resumen sugería cargar a estudiantes que ya estaban cargados).
+     *
+     * @param  array<string, array<string, mixed>>  $byDocument
+     */
+    private function apiOnly(array $byDocument): int
     {
-        return Str::upper((string) preg_replace('/[\s.\-]+/', '', trim((string) $document)));
+        $known = Student::query()->pluck('documento')->mapWithKeys(fn ($document) => [self::normalize($document) => true]);
+
+        return count(array_diff_key($byDocument, $known->all()));
+    }
+
+    /** La API puede mandar el documento como número o como texto en cualquier formato: ver Document::normalize(). */
+    public static function normalize(mixed $document): string
+    {
+        return Document::normalize($document);
     }
 
     /** El periodo que cubre hoy; entre dos periodos, el último que ya empezó. */

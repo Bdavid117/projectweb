@@ -82,6 +82,7 @@ class StudentProfile
             ])->all(),
             'timeline' => self::timeline($student),
             'saberPro' => self::saberPro($student),
+            'identity' => self::identity($student),
             'admission' => self::admission($student, $viewer),
             'healthUrl' => $viewer?->role === Role::Coordinacion ? route('health.show', $student) : null,
             'theses' => self::theses($student, $viewer),
@@ -134,6 +135,25 @@ class StudentProfile
                     ->map(fn ($score, $key) => [SaberProResult::MODULES[$key] ?? ucfirst(str_replace('_', ' ', (string) $key)), Labels::decimal($score, 0)])
                     ->values()->all(),
             ])->all();
+    }
+
+    /**
+     * RF-05: los datos que trae la carga de estudiantes desde Excel (o que el estudiante completa en su perfil). Los ven quienes ven
+     * la ficha: Coordinación, el propio estudiante y su profesor con vínculo vigente (StudentPolicy).
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    private static function identity(Student $student): array
+    {
+        return [
+            ['Documento', $student->documento],
+            ['Correo', $student->user?->email ?? '—'],
+            ['Estado', Labels::studentStatus($student->estado)[0]],
+            ['Fecha de ingreso', $student->fecha_ingreso ? Labels::date($student->fecha_ingreso) : '—'],
+            ['Teléfono', $student->telefono ?: '—'],
+            ['Ciudad', $student->ciudad ?: '—'],
+            ['Dirección', $student->direccion ?: '—'],
+        ];
     }
 
     /**

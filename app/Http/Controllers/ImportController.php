@@ -60,11 +60,11 @@ class ImportController extends Controller
             return back()->withInput($request->only('tipo'))->withErrors(['archivo' => $e->getMessage()]);
         }
 
-        return redirect()->route('cargas.show', $batch)->with('status', sprintf(
+        return redirect()->route('cargas.show', $batch)->with('status', implode(' ', [sprintf(
             'Carga procesada: %d insertadas, %d actualizadas y %d rechazadas%s.',
             $batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error,
             $batch->skipped() > 0 ? sprintf(' (%d omitidas por ser de otro plan)', $batch->skipped()) : '',
-        ));
+        ), ...$batch->notes()]));
     }
 
     public function show(Request $request, ImportBatch $carga): View
@@ -77,6 +77,7 @@ class ImportController extends Controller
             'batch' => $carga->load('user'),
             'typeLabel' => ImportTypes::label($carga->tipo),
             'rejections' => $carga->rejections(),
+            'notes' => $carga->notes(),
             'truncated' => $carga->rejectionsTruncated(),
         ]);
     }

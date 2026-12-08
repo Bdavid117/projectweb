@@ -3,20 +3,24 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\ImportBatch;
 use App\Models\SaberProResult;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\ProgramMetrics;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CreatesStudents;
 use Tests\TestCase;
 
@@ -278,6 +282,82 @@ class ExcelImportTest extends TestCase
         $this->assertTrue(AuditLog::where('accion', 'estudiante_cuenta_actualizada_por_carga')->exists());
     }
 
+    /** @return iterable<string, array{0: mixed}> el documento 103030123 tal como suele venir en una hoja real */
+    public static function spreadsheetDocuments(): iterable
+    {
+        yield 'número' => [103030123];
+        yield 'puntos de miles' => ['103.030.123'];
+        yield 'texto con .0' => ['103030123.0'];
+        yield 'cero a la izquierda' => ['0103030123'];
+        yield 'espacios' => ['103 030 123'];
+        yield 'espacio de no separación' => ["103030123\u{00A0}"];
+        yield 'prefijo de tipo' => ['CC 103030123'];
+    }
+
+    #[DataProvider('spreadsheetDocuments')]
+    public function test_an_existing_student_is_updated_however_the_document_is_written(mixed $document): void
+    {
+        $this->signInCoordinator();
+        $student = $this->makeStudent('3030123');
+        $students = Student::count();
+
+        $this->upload('estudiantes', $this->workbook([
+            self::STUDENT_HEADERS,
+            $this->studentRow(['documento' => $document, 'codigo' => '3030123', 'nombre' => $student->user->name, 'correo' => $student->user->email, 'cohorte' => '2020-1', 'ciudad' => 'Manizales']),
+        ]))->assertRedirect();
+
+        $batch = $this->lastBatch();
+        $this->assertSame([0, 1, 0], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error], json_encode($batch->rejections(), JSON_UNESCAPED_UNICODE));
+        $this->assertSame('Manizales', $student->fresh()->ciudad);
+        $this->assertSame($students, Student::count());
+    }
+
+    public function test_a_student_stored_with_dots_is_found_by_the_plain_document_and_the_document_is_cleaned(): void
+    {
+        $this->signInCoordinator();
+        $student = $this->makeStudent('3030123');
+        $student->forceFill(['documento' => '103.030.123'])->save();
+
+        $this->upload('estudiantes', $this->workbook([
+            self::STUDENT_HEADERS,
+            $this->studentRow(['documento' => '103030123', 'codigo' => '3030123', 'nombre' => $student->user->name, 'correo' => $student->user->email, 'cohorte' => '2020-1', 'ciudad' => 'Manizales']),
+        ]))->assertRedirect();
+
+        $this->assertSame([0, 1, 0], [$this->lastBatch()->filas_insertadas, $this->lastBatch()->filas_actualizadas, $this->lastBatch()->filas_error]);
+        $this->assertSame(['103030123', 'Manizales'], [$student->fresh()->documento, $student->fresh()->ciudad]);
+    }
+
+    public function test_new_students_are_stored_with_the_canonical_document_and_written_twice_is_a_repeat(): void
+    {
+        $this->signInCoordinator();
+
+        $this->upload('estudiantes', $this->workbook([
+            self::STUDENT_HEADERS,
+            $this->studentRow(['documento' => 'C.C. 1.088.000.001']),
+            $this->studentRow(['documento' => '1088000001', 'codigo' => '2026002', 'correo' => 'otra@unal.edu.co']),
+        ]))->assertRedirect();
+
+        $batch = $this->lastBatch();
+        $this->assertSame([1, 0, 1], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error]);
+        $this->assertTrue(Student::where('documento', '1088000001')->exists());
+        $this->assertSame('El documento 1088000001 ya aparece en la fila 2 de este archivo.', $batch->rejections()[0]['motivo']);
+    }
+
+    public function test_saber_pro_finds_the_student_however_the_document_is_written(): void
+    {
+        $this->signInCoordinator();
+        $student = $this->makeStudent('3030123');
+
+        $this->upload('saber-pro', $this->workbook([
+            self::SABER_HEADERS,
+            ['103.030.123', '2026-05-17', 165, null, null],
+            ['0103030123', '2025-05-17', 150, null, null],
+        ]))->assertRedirect();
+
+        $this->assertSame([2, 0, 0], [$this->lastBatch()->filas_insertadas, $this->lastBatch()->filas_actualizadas, $this->lastBatch()->filas_error]);
+        $this->assertSame(2, SaberProResult::where('student_id', $student->id)->count());
+    }
+
     public function test_the_same_file_twice_does_not_duplicate_anyone(): void
     {
         $this->signInCoordinator();
@@ -520,12 +600,117 @@ class ExcelImportTest extends TestCase
             ->assertSee('Lectura crítica');
     }
 
+    public function test_every_column_of_the_student_load_is_shown_in_the_ficha(): void
+    {
+        $this->signInCoordinator();
+
+        $this->upload('estudiantes', $this->workbook([
+            self::STUDENT_HEADERS,
+            $this->studentRow(['estado' => 'en_riesgo', 'fecha_ingreso' => '2026-02-09', 'telefono' => '3104567890', 'ciudad' => 'Chinchiná', 'direccion' => 'Calle 48 # 23-15']),
+        ]));
+
+        $student = Student::where('documento', '1088000001')->firstOrFail();
+        $this->main("/estudiantes/{$student->id}")
+            ->assertSee('Datos del estudiante')
+            ->assertSee('1088000001')
+            ->assertSee('laura.gomez@unal.edu.co')
+            ->assertSee('En riesgo')
+            ->assertSee('09/02/2026')
+            ->assertSee('3104567890')
+            ->assertSee('Chinchiná')
+            ->assertSee('Calle 48 # 23-15');
+    }
+
     public function test_the_ficha_says_when_there_are_no_saber_pro_results(): void
     {
         $this->signInCoordinator();
         $student = $this->makeStudent('3030123');
 
         $this->main("/estudiantes/{$student->id}")->assertSee('Resultados Saber Pro')->assertSee('Aún sin resultados registrados.');
+    }
+
+    // --- reporte «Estudiantes activos»: estado y alertas (lo demás del reporte está en InstitutionalStudentFileTest) ---
+
+    private const SIA_HEADERS = ['PERIODO', 'SEDE', 'FACULTAD', 'COD_PLAN', 'PLAN', 'CONVENIO_PLAN', 'NIVEL', 'NOMBRE_LEGAL', 'APELLIDO1_LEGAL',
+        'APELLIDO2_LEGAL', 'T_DOCUMENTO', 'DOCUMENTO', 'EXPEDIENTE', 'CONVOCATORIA', 'APERTURA', 'ACCESO', 'SUBACCESO', 'MATRICULADO',
+        'CAUSA_BLOQUEO', 'FECHA_BLOQUEO', 'PERIODO_BLOQUEO', 'EDAD', 'SEXO_LEGAL', 'GENERO', 'LOGIN', 'CORREO', 'ESTRATO', 'PBM', 'MATRICULAS',
+        'TIPCOLEGIO', 'MODACADEMICA', 'ANO_TERMINACION_COLEGIO', 'NODO_INICIO', 'PROM_ACADEMICO_ACTUAL', 'PAPA', 'PERIODO_PAPA', 'AVANCE_CARRERA'];
+
+    /** Una fila con la forma de la exportación del SIA: nombres en mayúsculas, cohorte «2024-1S» y los números como números. */
+    private function siaRow(array $overrides = []): array
+    {
+        $row = $overrides + [
+            'PERIODO' => '2026-2S', 'SEDE' => 'BOGOTÁ', 'FACULTAD' => 'FACULTAD DE CIENCIAS ECONÓMICAS', 'COD_PLAN' => '3951', 'PLAN' => 'CONTADURÍA PÚBLICA',
+            'CONVENIO_PLAN' => 'NO', 'NIVEL' => 'PREGRADO', 'NOMBRE_LEGAL' => 'JORGE', 'APELLIDO1_LEGAL' => 'BELTRÁN', 'APELLIDO2_LEGAL' => 'ARIAS',
+            'T_DOCUMENTO' => 'CC', 'DOCUMENTO' => '1078721495', 'EXPEDIENTE' => 562521, 'CONVOCATORIA' => '2024-1S', 'APERTURA' => '2024-1S',
+            'ACCESO' => 'REGULAR DE PREGRADO', 'SUBACCESO' => 'ADMISIÓN REGULAR', 'MATRICULADO' => 'SI', 'CAUSA_BLOQUEO' => null,
+            'FECHA_BLOQUEO' => null, 'PERIODO_BLOQUEO' => null, 'EDAD' => 21, 'SEXO_LEGAL' => 'H', 'GENERO' => 'MASCULINO', 'LOGIN' => 'jbeltrana',
+            'CORREO' => 'jbeltrana@unal.edu.co', 'ESTRATO' => 1, 'PBM' => 58, 'MATRICULAS' => 6, 'TIPCOLEGIO' => 'OFICIAL', 'MODACADEMICA' => 'ACADÉMICO',
+            'ANO_TERMINACION_COLEGIO' => 2022, 'NODO_INICIO' => 'BOGOTÁ', 'PROM_ACADEMICO_ACTUAL' => 4.4, 'PAPA' => 3.84, 'PERIODO_PAPA' => '2026-1S',
+            'AVANCE_CARRERA' => 58.2,
+        ];
+
+        return array_map(fn (string $key) => $row[$key], self::SIA_HEADERS);
+    }
+
+    /** Como el archivo real: la primera fila está vacía y los encabezados van en la segunda. */
+    private function siaWorkbook(array ...$rows): UploadedFile
+    {
+        return $this->workbook([[], self::SIA_HEADERS, ...$rows], 'EstudiantesActivos.xlsx');
+    }
+
+    public function test_the_state_comes_from_enrolment_blocks_and_a_low_papa(): void
+    {
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        $this->signInCoordinator();
+
+        $this->upload('estudiantes', $this->siaWorkbook(
+            $this->siaRow(),
+            $this->siaRow(['DOCUMENTO' => '2', 'EXPEDIENTE' => 2, 'CORREO' => 'b@unal.edu.co', 'MATRICULADO' => 'NO']),
+            $this->siaRow(['DOCUMENTO' => '3', 'EXPEDIENTE' => 3, 'CORREO' => 'c@unal.edu.co', 'CAUSA_BLOQUEO' => 'DEUDA CON LA UNIVERSIDAD']),
+            $this->siaRow(['DOCUMENTO' => '4', 'EXPEDIENTE' => 4, 'CORREO' => 'd@unal.edu.co', 'PAPA' => 2.9]),
+        ))->assertRedirect();
+
+        $this->assertSame(
+            ['1078721495' => 'activo', '2' => 'en_riesgo', '3' => 'en_riesgo', '4' => 'en_riesgo'],
+            Student::whereIn('documento', ['1078721495', '2', '3', '4'])->orderBy('id')->pluck('estado', 'documento')->all(),
+        );
+
+        // Un intercambio lo marca Coordinación: la matrícula del reporte no lo devuelve a «activo».
+        Student::where('documento', '1078721495')->update(['estado' => 'intercambio']);
+        $this->upload('estudiantes', $this->siaWorkbook($this->siaRow()))->assertRedirect();
+        $this->assertSame('intercambio', Student::where('documento', '1078721495')->value('estado'));
+        Carbon::setTestNow();
+    }
+
+    public function test_the_upload_refreshes_the_charts_and_raises_the_alerts(): void
+    {
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        $this->signInCoordinator();
+        $histogram = fn () => array_sum(array_column(app(ProgramMetrics::class)->indicators()['papaHistogram'], 'count'));
+        $before = $histogram();
+        $alerts = Alert::count();
+
+        // El reporte del periodo vigente: su PAPA es de 2026-2, el periodo que muestran el panel y los indicadores.
+        $response = $this->upload('estudiantes', $this->siaWorkbook(
+            $this->siaRow(['PERIODO_PAPA' => '2026-2S']),
+            $this->siaRow(['DOCUMENTO' => '4', 'EXPEDIENTE' => 4, 'CORREO' => 'd@unal.edu.co', 'PAPA' => 2.9, 'PERIODO_PAPA' => '2026-2S']),
+        ))->assertRedirect();
+
+        // Las reglas se evalúan sobre todo el programa: también avisan de lo que ya les tocaba a otros estudiantes.
+        $created = Alert::count() - $alerts;
+        $this->assertGreaterThanOrEqual(1, $created);
+        $response->assertSessionHas('status', fn (string $status) => str_contains($status, 'Historia académica del periodo 2026-2: 2 registros nuevos.')
+            && str_contains($status, $created === 1 ? '1 alerta nueva.' : "{$created} alertas nuevas."));
+        $this->assertSame(['Historia académica del periodo 2026-2: 2 registros nuevos.', $created === 1 ? '1 alerta nueva.' : "{$created} alertas nuevas."], $this->lastBatch()->notes());
+        $this->get('/admin/cargas/'.$this->lastBatch()->id)->assertSee('Historia académica del periodo 2026-2: 2 registros nuevos.');
+
+        $this->assertSame($before + 2, $histogram());
+        $low = Student::where('documento', '4')->firstOrFail();
+        $this->assertTrue(Alert::where('student_id', $low->id)->where('tipo', 'papa_bajo')->where('atendida', false)->exists());
+        $this->get('/indicadores')->assertOk();
+        $this->get('/panel')->assertOk();
+        Carbon::setTestNow();
     }
 
     public function test_an_unknown_batch_is_a_404(): void

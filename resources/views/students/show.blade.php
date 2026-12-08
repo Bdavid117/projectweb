@@ -90,6 +90,17 @@
                         </dl>
                     </x-section>
 
+                    <x-section title="Datos del estudiante">
+                        <dl class="flex flex-col border-t border-[var(--trz-linea)]">
+                            @foreach($identity as [$label, $value])
+                                <div class="flex items-baseline justify-between gap-4 border-b border-[var(--trz-linea)] py-3">
+                                    <dt class="shrink-0 text-sm text-[var(--trz-texto-2)]">{{ $label }}</dt>
+                                    <dd class="min-w-0 text-right text-[15px] font-semibold text-[var(--trz-tinta)] [overflow-wrap:anywhere]">{{ $value }}</dd>
+                                </div>
+                            @endforeach
+                        </dl>
+                    </x-section>
+
                     <x-section title="Perfil de ingreso">
                         @if($admission['registered'])
                             <dl class="flex flex-col border-t border-[var(--trz-linea)]">
