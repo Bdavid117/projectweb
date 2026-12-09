@@ -3,14 +3,18 @@
 /**
  * API institucional de PRUEBAS (RF-13). Solo para desarrollo: imita el servicio real con datos inventados.
  *
- * El servicio real entrega a TODOS los estudiantes con una sola consulta GET, con los números como texto y sin periodo:
+ * El servicio real entrega a TODOS los estudiantes con una sola consulta GET, con los números como texto. El cuerpo no trae el
+ * periodo, pero el servicio lo lleva en la dirección y da datos distintos por periodo:
  *
- *   GET {cualquier ruta}
+ *   GET {cualquier ruta}            la foto de siempre (se usa tal cual)
+ *   GET …/historia_academica/2026_1 los datos de ese periodo
  *   200 {"data": [{"NOMBRE_LEGAL", "APELLIDO1_LEGAL", "APELLIDO2_LEGAL", "DOCUMENTO", "PAPA", "PROMEDIO_ACTUAL",
  *                  "CUPO_CREDITOS", "PORCENTAJE_AVANCE", "CANTIDAD_MATRICULAS"}, ...]}
  *
  * Los valores salen del documento (el mismo documento da siempre lo mismo), así que probar dos veces da lo mismo y se puede comprobar
- * que la sincronización es idempotente. El token es opcional, como en el servicio real: solo se exige si se arranca con uno.
+ * que la sincronización es idempotente. Si la dirección termina en un periodo («2026_1»), los valores salen del documento Y del periodo
+ * (otro periodo, otros valores) y solo se devuelven los estudiantes que ya habían ingresado: los documentos de la demostración llevan su año
+ * de ingreso («10» + 2020 + …); uno sin año de ingreso razonable se devuelve siempre. El token es opcional, como en el servicio real: solo se exige si se arranca con uno.
  *
  * Escenarios de error, añadiendo `?escenario=…` a la URL configurada:
  *   vacio    -> {"data": []}
@@ -36,9 +40,10 @@ final class MockInstitutionalApi
     /**
      * @param  array<string, string>  $headers  cabeceras de la petición (nombres en cualquier capitalización)
      * @param  array<string, string>  $query  parámetros de la dirección
+     * @param  string  $path  ruta de la dirección; si termina en un periodo («…/2026_1») se contesta para ese periodo
      * @return array{status: int, body: array<string, mixed>}
      */
-    public function handle(string $method, array $headers = [], array $query = []): array
+    public function handle(string $method, array $headers = [], array $query = [], string $path = ''): array
     {
         $scenario = (string) ($query['escenario'] ?? '');
 
@@ -55,7 +60,7 @@ final class MockInstitutionalApi
             'vacio' => ['status' => 200, 'body' => ['data' => []]],
             'formato' => ['status' => 200, 'body' => ['resultado' => 'sin la clave data']],
             'invalido' => ['status' => 200, 'body' => ['data' => $this->invalid()]],
-            default => ['status' => 200, 'body' => ['data' => array_map($this->row(...), $this->documents)]],
+            default => ['status' => 200, 'body' => ['data' => $this->rowsFor(self::period($path))]],
         };
     }
 
@@ -64,10 +69,36 @@ final class MockInstitutionalApi
         return ($query['escenario'] ?? '') === 'lento';
     }
 
-    /** @return array<string, int|string> una fila con la forma del servicio real */
-    private function row(string $document): array
+    /** El periodo con que termina la ruta («/historia_academica/2026_1» es [2026, '2026_1']); null si no termina en uno. */
+    private static function period(string $path): ?array
     {
-        $seed = crc32($document);
+        return preg_match('#(?:^|/)((\d{4})_[12])/?$#', $path, $found) === 1 ? [(int) $found[2], $found[1]] : null;
+    }
+
+    /**
+     * @param  array{0: int, 1: string}|null  $period  [año, «2026_1»]
+     * @return list<array<string, int|string>>
+     */
+    private function rowsFor(?array $period): array
+    {
+        $documents = $this->documents;
+
+        if ($period !== null) {
+            // Solo quienes ya habían ingresado: «10» + año de ingreso + …; sin un año razonable no hay con qué filtrar.
+            $documents = array_values(array_filter($documents, function (string $document) use ($period): bool {
+                $year = preg_match('/^10(\d{4})/', $document, $found) === 1 ? (int) $found[1] : 0;
+
+                return $year < 2000 || $year > 2100 || $year <= $period[0];
+            }));
+        }
+
+        return array_map(fn (string $document) => $this->row($document, $period[1] ?? null), $documents);
+    }
+
+    /** @return array<string, int|string> una fila con la forma del servicio real */
+    private function row(string $document, ?string $period = null): array
+    {
+        $seed = crc32($period === null ? $document : $document.'|'.$period);
 
         return [
             'NOMBRE_LEGAL' => 'Prueba',

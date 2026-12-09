@@ -7,6 +7,7 @@ use App\Models\AcademicTerm;
 use App\Models\AuditLog;
 use App\Models\Student;
 use App\Models\SyncLog;
+use App\Models\SyncLogRow;
 use App\Support\Document;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Support\Collection;
@@ -19,30 +20,53 @@ use Throwable;
  * RF-13 y RF-17: trae de la API institucional la historia académica y la guarda como UN registro por estudiante y periodo
  * (RNF-08: lo anterior no se sobrescribe).
  *
- * La API no trae periodo: es una foto de HOY. Se guarda en el periodo que cubre la fecha de hoy (o, entre dos periodos, en el último
- * que empezó). Un periodo cerrado no se modifica si ya tiene registro. La API entrega a todos los estudiantes de una vez, así que se
- * cruza por documento con los del programa: los que solo están en la API NO se crean (para eso está «Cargas desde Excel») y se
- * informan los que cuadran y los que no. Es idempotente: volver a correrla no cambia nada si la API no cambió. Cada corrida deja su
+ * Por defecto trae la foto de HOY y la guarda en el periodo que cubre la fecha de hoy (o, entre dos periodos, en el último que empezó).
+ * Si la dirección de la API lleva «{periodo}» (ver InstitutionalApiClient) se puede pedir UN periodo en particular (`run(period: …)`)
+ * o todos los que ya empezaron (`runAll()`), y cada foto se guarda en el periodo al que pertenece. Un periodo cerrado no se modifica
+ * si ya tiene registro (sí se crean los que faltan).
+ *
+ * La API entrega a todos los estudiantes de una vez, así que se cruza por documento con los del programa: los que solo están en la API
+ * NO se crean (para eso está «Cargas desde Excel»), pero sí se muestran: cada corrida guarda los datos que consumió (documento y valores
+ * académicos, con lo que se hizo con cada fila) para verlos en la pantalla de Sincronizaciones. Se informan los que cuadran y los que no.
+ * Es idempotente: volver a correrla no cambia nada si la API no cambió. Cada corrida deja su
  * registro en `sync_logs` con fecha, estado y mensaje. Nunca se guardan ni se registran nombres: solo los valores académicos.
  */
 class AcademicSync
 {
     public const SOURCE = 'api institucional';
 
+    /** Estado (nunca guardado) de un periodo que la API no tiene cuando se recorren todos: no es un error. */
+    public const NO_DATA = 'sin_datos';
+
     /** Estados de estudiante que se sincronizan; los egresados ya no cambian. */
     private const SYNCED_STATES = ['activo', 'en_riesgo', 'intercambio'];
 
     private const MAX_LISTED_ISSUES = 10;
+
+    /** Fallas de la API que afectan a todos los periodos por igual. */
+    private const STOPS_ALL = ['connection', 'unauthorized', 'not_configured'];
+
+    private const NO_PERIOD_MESSAGE = 'Para elegir un periodo, INSTITUTIONAL_API_URL debe llevar «{periodo}» (p. ej. https://…/historia_academica/{periodo}); sin eso la API entrega siempre lo mismo.';
 
     public function __construct(private readonly InstitutionalApiClient $api) {}
 
     /**
      * @param  Student|null  $only  un solo estudiante (aunque sea egresado); null: todos los vigentes
      * @param  bool  $dryRun  consulta la API y calcula el resultado sin guardar nada (el SyncLog devuelto no se persiste)
+     * @param  AcademicTerm|null  $period  un periodo en particular (que ya haya empezado); null: el que cubre hoy
+     * @param  bool  $skipNoData  si la API no tiene datos de ese periodo, devuelve un SyncLog con NO_DATA sin guardarlo (para recorrerlos todos)
      */
-    public function run(?Student $only = null, bool $dryRun = false): SyncLog
+    public function run(?Student $only = null, bool $dryRun = false, ?AcademicTerm $period = null, bool $skipNoData = false): SyncLog
     {
-        $term = $this->targetTerm();
+        return $this->attempt($only, $dryRun, $period, $skipNoData)[0];
+    }
+
+    /** @return array{0: SyncLog, 1: SyncException|null} la corrida y, si falló por hablar con la API, de qué clase */
+    private function attempt(?Student $only, bool $dryRun, ?AcademicTerm $period, bool $skipNoData): array
+    {
+        $failure = null;
+        $consumed = [];
+        $term = $period ?? $this->targetTerm();
         $log = new SyncLog(['fuente' => self::SOURCE, 'term_id' => $term?->id, 'ejecutado_en' => now()]);
 
         try {
@@ -50,8 +74,17 @@ class AcademicSync
                 throw new SyncException('no_term', 'No hay un periodo académico que cubra la fecha de hoy: créelo en «Catálogos» antes de sincronizar.');
             }
 
-            [$written, $state, $message] = $this->process($this->api->snapshot(), $term, $only, $dryRun);
+            if ($period) {
+                $this->assertCanAskFor($period);
+            }
+
+            [$written, $state, $message, $consumed] = $this->process($this->api->snapshot($term), $term, $only, $dryRun, $period !== null);
         } catch (SyncException $e) {
+            if ($skipNoData && in_array($e->kind, ['empty', 'not_found'], true)) {
+                return [$log->forceFill(['registros' => 0, 'estado' => self::NO_DATA, 'mensaje_error' => $e->getMessage()]), null];
+            }
+
+            $failure = $e;
             [$written, $state, $message] = [0, 'error', $e->getMessage()];
         } catch (Throwable $e) {
             // Cualquier otro fallo (la base, la memoria, una corrida que se cruza con otra) también deja su registro; el detalle técnico va al
@@ -65,22 +98,99 @@ class AcademicSync
         $log->mensaje_error = $message;
 
         if (! $dryRun) {
-            $log->save();
+            DB::transaction(function () use ($log, $consumed) {
+                $log->save();
+                $this->keep($log, $consumed);
+            });
         }
 
-        return $log;
+        return [$log, $failure];
     }
 
-    /** @return array{0: int, 1: string, 2: string} registros creados o cambiados, estado y mensaje */
-    private function process(array $rows, AcademicTerm $term, ?Student $only, bool $dryRun): array
+    /**
+     * Guarda lo que la API entregó en esta corrida (una fila por documento) para mostrarlo en la pantalla de Sincronizaciones.
+     *
+     * @param  list<array<string, mixed>>  $consumed
+     */
+    private function keep(SyncLog $log, array $consumed): void
+    {
+        foreach (array_chunk($consumed, 500) as $chunk) {
+            SyncLogRow::insert(array_map(fn (array $row) => ['sync_log_id' => $log->id] + $row, $chunk));
+        }
+    }
+
+    /**
+     * Sincroniza todos los periodos que ya empezaron, del más antiguo al de hoy, uno por consulta a la API. Un periodo que la API no
+     * tiene no cuenta como error (queda con estado NO_DATA y sin guardar); si uno falla de verdad, los demás siguen.
+     *
+     * @return list<SyncLog> uno por periodo
+     */
+    public function runAll(?Student $only = null, bool $dryRun = false): array
+    {
+        try {
+            $this->api->ensureConfigured();
+
+            if (! $this->api->usesPeriod()) {
+                throw new SyncException('no_period', self::NO_PERIOD_MESSAGE);
+            }
+
+            $terms = AcademicTerm::query()->whereDate('fecha_inicio', '<=', today())->orderBy('fecha_inicio')->get();
+
+            if ($terms->isEmpty()) {
+                throw new SyncException('no_term', 'No hay un periodo académico que ya haya empezado: créelo en «Catálogos» antes de sincronizar.');
+            }
+        } catch (SyncException $e) {
+            $log = new SyncLog(['fuente' => self::SOURCE, 'estado' => 'error', 'registros' => 0, 'mensaje_error' => $e->getMessage(), 'ejecutado_en' => now()]);
+            $dryRun || $log->save();
+
+            return [$log];
+        }
+
+        $logs = [];
+
+        foreach ($terms as $term) {
+            [$log, $failure] = $this->attempt($only, $dryRun, $term, skipNoData: true);
+            $logs[] = $log;
+
+            // Sin conexión o con credenciales rechazadas, los demás periodos fallarían igual: se queda en un solo error.
+            if (in_array($failure?->kind, self::STOPS_ALL, true)) {
+                break;
+            }
+        }
+
+        return $logs;
+    }
+
+    /** @throws SyncException */
+    private function assertCanAskFor(AcademicTerm $period): void
+    {
+        $this->api->ensureConfigured();
+
+        if (! $this->api->usesPeriod()) {
+            throw new SyncException('no_period', self::NO_PERIOD_MESSAGE);
+        }
+
+        if ($period->fecha_inicio->gt(today())) {
+            throw new SyncException('future', "El periodo {$period->codigo} no ha empezado: la API aún no tiene su historia.");
+        }
+    }
+
+    /**
+     * @param  bool  $explicit  el periodo lo eligió una persona (no es «el de hoy»): se esperan solo los estudiantes que ya habían
+     *                          ingresado en él y no se avisa de que ya terminó, que es justo lo que se quiso
+     * @return array{0: int, 1: string, 2: string, 3: list<array<string, mixed>>} registros creados o cambiados, estado, mensaje y las filas
+     *                                                                            que entregó la API con lo que se hizo con cada una
+     */
+    private function process(array $rows, AcademicTerm $term, ?Student $only, bool $dryRun, bool $explicit = false): array
     {
         [$byDocument, $duplicates, $withoutDocument] = $this->indexRows($rows);
-        $students = $this->students($only);
+        $students = $this->students($only, $explicit ? $term : null);
         $closed = $term->fecha_fin->lt(today());
 
         $written = $matched = 0;
         $issues = [];
         $missing = [];
+        $outcome = [];   // por documento de la API: [resultado, mensaje, id del estudiante]
 
         foreach ($students as $student) {
             $row = $byDocument[self::normalize($student->documento)] ?? null;
@@ -100,11 +210,14 @@ class AcademicSync
             $validator = $this->validator($row);
             if ($validator->fails()) {
                 $issues[] = "Documento {$student->documento}: ".lcfirst($validator->errors()->first());
+                $outcome[self::normalize($student->documento)] = ['rechazado', ucfirst($validator->errors()->first()), $student->id];
 
                 continue;
             }
 
-            $written += $this->apply($student, $this->values($validator->validated()), $term, $closed, $dryRun) ? 1 : 0;
+            $result = $this->apply($student, $this->values($validator->validated()), $term, $closed, $dryRun);
+            $written += in_array($result, ['creado', 'actualizado'], true) ? 1 : 0;
+            $outcome[self::normalize($student->documento)] = [$result, $result === 'cerrado' ? 'Periodo cerrado: lo que ya tenía no se modifica.' : null, $student->id];
         }
 
         foreach (array_slice($missing, 0, self::MAX_LISTED_ISSUES) as $document) {
@@ -124,7 +237,7 @@ class AcademicSync
 
         // Periodo ya terminado y ninguno por venir: la foto de hoy no tiene dónde ir y lo cerrado no se toca. Durante unas vacaciones,
         // con el siguiente periodo ya creado, es lo normal y no se avisa.
-        if ($closed && ! AcademicTerm::query()->whereDate('fecha_inicio', '>', today())->exists()) {
+        if (! $explicit && $closed && ! AcademicTerm::query()->whereDate('fecha_inicio', '>', today())->exists()) {
             $issues[] = "El periodo {$term->codigo} terminó el {$term->fecha_fin->format('d/m/Y')} y no hay uno vigente ni próximo: cree el siguiente en «Catálogos» para que la historia se siga actualizando.";
         }
 
@@ -138,7 +251,62 @@ class AcademicSync
             $issues = ['Ningún documento de la API coincide con los estudiantes del programa: revise que estén cargados («Cargas desde Excel») y que el documento sea el mismo.', ...$issues];
         }
 
-        return [$written, $state, $this->message($summary, $issues)];
+        return [$written, $state, $this->message($summary, $issues), $this->consumedRows($byDocument, $outcome, $only)];
+    }
+
+    /**
+     * Las filas que entregó la API, en el orden en que llegaron, con lo que se hizo con cada una. Las de quien no se sincronizó (egresado, o
+     * que ingresó después del periodo) se marcan «omitido» y las de quien no está en el programa, «solo_api». Nunca llevan el nombre.
+     *
+     * @param  array<string, array<string, mixed>>  $byDocument
+     * @param  array<string, array{0: string, 1: string|null, 2: int}>  $outcome
+     * @return list<array<string, mixed>>
+     */
+    private function consumedRows(array $byDocument, array $outcome, ?Student $only): array
+    {
+        $others = $only || count($outcome) === count($byDocument)
+            ? collect()
+            : Student::query()->get(['id', 'documento', 'estado', 'cohorte'])->keyBy(fn (Student $student) => self::normalize($student->documento));
+
+        $consumed = [];
+
+        foreach ($byDocument as $document => $row) {
+            if (! isset($outcome[$document])) {
+                if ($only) {
+                    continue;
+                }
+
+                $known = $others->get($document);
+                $outcome[$document] = match (true) {
+                    $known === null => ['solo_api', null, null],
+                    $known->estado === 'egresado' => ['omitido', 'Egresado: ya no se sincroniza.', $known->id],
+                    default => ['omitido', "Ingresó después de este periodo (cohorte {$known->cohorte}).", $known->id],
+                };
+            }
+
+            [$result, $message, $studentId] = $outcome[$document];
+            $consumed[] = [
+                'documento' => Str::limit($document, 40, ''),
+                'student_id' => $studentId,
+                'papa' => self::raw($row, 'PAPA'),
+                'promedio_periodo' => self::raw($row, 'PROMEDIO_ACTUAL'),
+                'cupo_creditos' => self::raw($row, 'CUPO_CREDITOS'),
+                'porcentaje_avance' => self::raw($row, 'PORCENTAJE_AVANCE'),
+                'numero_matricula' => self::raw($row, 'CANTIDAD_MATRICULAS'),
+                'resultado' => $result,
+                'mensaje' => $message === null ? null : Str::limit($message, 250),
+            ];
+        }
+
+        return $consumed;
+    }
+
+    /** El valor tal como llegó (texto), o null si no vino o vino vacío. */
+    private static function raw(array $row, string $key): ?string
+    {
+        $value = $row[$key] ?? null;
+
+        return is_scalar($value) && trim((string) $value) !== '' ? Str::limit(trim((string) $value), 40, '') : null;
     }
 
     /**
@@ -198,22 +366,28 @@ class AcademicSync
         return AcademicTerm::query()->whereDate('fecha_inicio', '<=', today())->orderByDesc('fecha_inicio')->first();
     }
 
-    /** @return Collection<int, Student> */
-    private function students(?Student $only): Collection
+    /**
+     * @param  AcademicTerm|null  $enteredBy  solo quienes ya habían ingresado en ese periodo (su cohorte no es posterior)
+     * @return Collection<int, Student>
+     */
+    private function students(?Student $only, ?AcademicTerm $enteredBy = null): Collection
     {
         if ($only) {
             return collect([$only]);
         }
 
-        return Student::query()->whereIn('estado', self::SYNCED_STATES)->orderBy('id')->get();
+        return Student::query()->whereIn('estado', self::SYNCED_STATES)
+            ->when($enteredBy, fn ($query) => $query->where('cohorte', '<=', $enteredBy->codigo))
+            ->orderBy('id')->get();
     }
 
     /**
-     * Crea el registro del periodo o refresca el existente. Devuelve true si creó o cambió algo.
+     * Crea el registro del periodo o refresca el existente. Devuelve lo que hizo: creado, actualizado, sin_cambios, o cerrado (el periodo
+     * ya terminó y su registro no se toca).
      *
      * @param  array<string, mixed>  $values
      */
-    private function apply(Student $student, array $values, AcademicTerm $term, bool $closed, bool $dryRun): bool
+    private function apply(Student $student, array $values, AcademicTerm $term, bool $closed, bool $dryRun): string
     {
         $record = AcademicRecord::where('student_id', $student->id)->where('term_id', $term->id)->first();
 
@@ -223,19 +397,19 @@ class AcademicSync
                 $this->audit($record, [], $values);
             }
 
-            return true;
+            return 'creado';
         }
 
         // Un periodo cerrado es historia: no se toca, aunque la API diga otra cosa.
         if ($closed) {
-            return false;
+            return 'cerrado';
         }
 
         $record->fill($values);
         $dirty = $record->getDirty();
 
         if ($dirty === []) {
-            return false;
+            return 'sin_cambios';
         }
 
         if (! $dryRun) {
@@ -246,7 +420,7 @@ class AcademicSync
             });
         }
 
-        return true;
+        return 'actualizado';
     }
 
     /** @param  array<string, mixed>  $row */

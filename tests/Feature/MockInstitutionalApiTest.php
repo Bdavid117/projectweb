@@ -54,7 +54,7 @@ class MockInstitutionalApiTest extends TestCase
         Http::preventStrayRequests();
         Http::fake(function (Request $request) use ($api) {
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
-            $result = $api->handle($request->method(), ['Authorization' => $request->header('Authorization')[0] ?? ''], $query);
+            $result = $api->handle($request->method(), ['Authorization' => $request->header('Authorization')[0] ?? ''], $query, (string) parse_url($request->url(), PHP_URL_PATH));
 
             return Http::response($result['body'], $result['status']);
         });
@@ -180,5 +180,53 @@ class MockInstitutionalApiTest extends TestCase
         $this->assertSame(200, $api->handle('GET')['status']);
         $this->assertTrue(MockInstitutionalApi::isSlow(['escenario' => 'lento']));
         $this->assertFalse(MockInstitutionalApi::isSlow([]));
+    }
+
+    // --- periodo en la dirección (…/historia_academica/2026_1) --------------------------------------------------
+
+    /** @return list<array<string, mixed>> */
+    private function mockRows(string $path): array
+    {
+        return (new MockInstitutionalApi)->handle('GET', [], [], $path)['body']['data'];
+    }
+
+    public function test_the_mock_gives_each_period_its_own_values_like_the_real_service_does(): void
+    {
+        $inTwoPeriods = fn (string $path) => array_column($this->mockRows($path), 'PAPA', 'DOCUMENTO');
+
+        $this->assertSame($inTwoPeriods('/historia_academica/2025_1'), $inTwoPeriods('/historia_academica/2025_1'), 'El mismo periodo da siempre lo mismo.');
+        $this->assertNotSame($inTwoPeriods('/historia_academica/2025_1'), $inTwoPeriods('/historia_academica/2025_2'), 'Otro periodo, otros valores.');
+    }
+
+    public function test_the_mock_only_returns_the_students_who_had_already_entered_in_that_period(): void
+    {
+        $documents = fn (string $path) => array_column($this->mockRows($path), 'DOCUMENTO');
+
+        $this->assertSame(['102019087', '102020123'], $documents('/historia_academica/2020_1'), 'Los documentos de la demostración llevan el año de ingreso (10 + 2020 + …).');
+        $this->assertCount(8, $documents('/historia_academica/2026_2'));
+        $this->assertCount(8, $documents('/estudiantes'), 'Sin periodo en la dirección, todo como antes.');
+        $this->assertSame($this->mockRows('/estudiantes'), $this->mockRows(''), 'Y los valores no cambian respecto de la versión sin periodo.');
+    }
+
+    public function test_the_mock_does_not_filter_documents_that_do_not_carry_an_entry_year(): void
+    {
+        $rows = (new MockInstitutionalApi('', ['1088000001', '1088000002']))->handle('GET', [], [], '/historia_academica/2019_1')['body']['data'];
+
+        $this->assertCount(2, $rows);
+    }
+
+    public function test_the_project_syncs_each_period_from_the_mock_and_students_appear_from_their_entry_year(): void
+    {
+        config(['services.institutional_api.url' => 'https://api.test/historia_academica/{periodo}']);
+        AcademicTerm::create(['codigo' => '2020-1', 'fecha_inicio' => '2020-02-03', 'fecha_fin' => '2020-06-13']);
+        $early = $this->makeStudent('2019087');   // documento 102019087
+        $late = $this->makeStudent('2023044');    // documento 102023044
+        $this->routeToTheMock();
+
+        $logs = app(AcademicSync::class)->runAll();
+
+        $this->assertSame(['parcial', 'ok'], array_map(fn ($log) => $log->estado, $logs), '2020-1: el de 2023 aún no existía en la API; 2026-2: están los dos.');
+        $this->assertSame(2, AcademicRecord::where('student_id', $early->id)->count());
+        $this->assertSame(1, AcademicRecord::where('student_id', $late->id)->count());
     }
 }

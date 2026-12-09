@@ -262,7 +262,7 @@ class AcademicSyncTest extends TestCase
     {
         $failing = new class extends InstitutionalApiClient
         {
-            public function snapshot(): array
+            public function snapshot(?AcademicTerm $term = null): array
             {
                 throw new \RuntimeException('conexión a la base cortada: detalle interno que no debe verse');
             }
