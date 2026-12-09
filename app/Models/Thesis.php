@@ -86,9 +86,4 @@ class Thesis extends Model
     {
         return self::TRANSICIONES[$this->estado] ?? [];
     }
-
-    public function isActive(): bool
-    {
-        return $this->estado !== 'cancelado';
-    }
 }
