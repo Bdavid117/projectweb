@@ -6,6 +6,7 @@ Sistema de seguimiento de trayectorias estudiantiles para un área de coordinaci
 
 ## Índice
 
+- [Vista previa](#vista-previa)
 - [Pantallas](#pantallas)
 - [Cobertura de requisitos](#cobertura-de-requisitos)
 - [Stack técnico](#stack-técnico)
@@ -17,6 +18,32 @@ Sistema de seguimiento de trayectorias estudiantiles para un área de coordinaci
 - [Seguridad de las dependencias](#seguridad-de-las-dependencias)
 - [Convención de commits](#convención-de-commits)
 - [Documentación adicional](#documentación-adicional)
+
+## Vista previa
+
+Capturas de la aplicación real con **datos de demostración inventados** (nombres y documentos ficticios), en tema claro y oscuro: GitHub muestra a cada lector la versión de su propio tema.
+
+### Coordinación y profesores: dónde está cada cohorte
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/capturas/panel-coordinacion-oscuro.png">
+  <img alt="Panel de Coordinación: una frase con las cifras del periodo («109 estudiantes activos, 6 con situaciones por atender»), el mapa de cohortes con un punto por estudiante según su avance del plan, filtros por tipo de estudiante y la lista «Piden atención»." src="docs/capturas/panel-coordinacion.png">
+</picture>
+
+Cada punto es un estudiante, ubicado por el avance de su plan y agrupado por año de ingreso; el anillo rojo marca una alerta abierta, el punto hueco «sin tutoría reciente» y la diana quien llegó a la cima este periodo. **«Reproducir los periodos»** muestra cómo avanzó el programa, periodo por periodo (el deslizador también se maneja con el teclado y, con «reducir movimiento», no hay reproducción automática). Mientras se ve un periodo pasado no se dibujan las marcas que solo valen para hoy.
+
+<img alt="Animación del mapa de cohortes: los puntos se desplazan desde 2020-1 hasta el periodo de hoy mientras el deslizador avanza y la frase indica el avance medio de cada periodo." src="docs/capturas/recorrido-periodos.gif" width="600">
+
+### Estudiantes: «Mi panel» y la montaña del recorrido
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/capturas/panel-estudiante-oscuro.png">
+  <img alt="Mi panel del estudiante: una frase con su avance del plan, su PAPA y su matrícula, y una montaña con el sendero recorrido, dos campamentos (práctica y trabajo de grado) y la figura a su altura actual, junto al hilo de su trayectoria." src="docs/capturas/panel-estudiante.png">
+</picture>
+
+El avance del plan es una montaña que se sube periodo por periodo, cada uno a su ritmo (a pulso, firme, rápido, gran salto, sin avance o retroceso). La práctica y el trabajo de grado son campamentos a la altura en que se empezaron, y al llegar al 100 % la figura celebra con birrete y diploma. Sin JavaScript, con «reducir movimiento» o impresa, se ve ya el estado final.
+
+<img alt="Animación de la montaña: la figura sube por el sendero en zigzag, la niebla se despeja detrás de ella y aparecen los campamentos de la práctica y del trabajo de grado." src="docs/capturas/montana.gif" width="560">
 
 ## Pantallas
 
