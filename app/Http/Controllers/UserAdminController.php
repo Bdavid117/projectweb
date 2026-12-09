@@ -11,6 +11,7 @@ use App\Support\Audit;
 use App\Support\Navigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -83,6 +84,11 @@ class UserAdminController extends Controller
                 Audit::log($request, $usuario, 'usuario_contrasena_restablecida');
             }
         });
+
+        // Si cambia su propia contraseña, su sesión se actualiza con el nuevo sello: las de cualquier otro dispositivo (que ya no valen) se cierran.
+        if (isset($data['password']) && $usuario->is($request->user())) {
+            $request->session()->put('password_hash_'.Auth::getDefaultDriver(), $usuario->fresh()->getAuthPassword());
+        }
 
         return redirect()->route('users.index')->with('status', 'Usuario actualizado correctamente.');
     }

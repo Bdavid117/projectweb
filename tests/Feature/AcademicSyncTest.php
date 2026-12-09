@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\SyncLog;
 use App\Models\User;
 use App\Services\Sync\AcademicSync;
+use App\Services\Sync\InstitutionalApiClient;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -254,6 +255,26 @@ class AcademicSyncTest extends TestCase
 
         $this->assertSame('ok', $log->estado);
         $this->assertStringNotContainsString('Catálogos', $log->mensaje_error);
+    }
+
+    /** Solo se atrapaba SyncException: cualquier otro fallo (base de datos, memoria) dejaba una corrida a medias, sin registro y con un 500. */
+    public function test_an_unexpected_failure_still_leaves_a_sync_log_and_does_not_blow_up_the_caller(): void
+    {
+        $failing = new class extends InstitutionalApiClient
+        {
+            public function snapshot(?AcademicTerm $term = null): array
+            {
+                throw new \RuntimeException('conexión a la base cortada: detalle interno que no debe verse');
+            }
+        };
+
+        $log = (new AcademicSync($failing))->run();
+
+        $this->assertSame('error', $log->estado);
+        $this->assertStringContainsString('error inesperado', mb_strtolower($log->mensaje_error));
+        $this->assertStringNotContainsString('detalle interno', $log->mensaje_error, 'El detalle técnico va al registro de la aplicación, no a la pantalla.');
+        $this->assertSame(1, SyncLog::count(), 'La corrida queda registrada.');
+        $this->assertSame(0, $log->registros);
     }
 
     public function test_students_only_in_the_api_are_counted_but_never_created(): void

@@ -99,6 +99,7 @@ Alpine.data('cohortMap', (config) => {
         tipos: [...config.tipos],
         shown: config.shown,
         total: config.total,
+        ready: false, // hasta restaurar la vista guardada no se guarda nada: el estado inicial pisaba lo que había que recordar
         k: 1,
         tx: 0,
         ty: 0,
@@ -222,6 +223,7 @@ Alpine.data('cohortMap', (config) => {
             this.apply();
             this.paint();
             this.restore();
+            this.ready = true;
         },
 
         // Un registro por punto, con lo que hace falta para filtrar, agrupar, ordenar y exportar sin volver a medir el DOM.
@@ -247,7 +249,7 @@ Alpine.data('cohortMap', (config) => {
 
         // Al volver de una ficha con «Atrás» o con el enlace del panel, el mapa vuelve a donde se dejó (solo durante esta visita).
         save() {
-            if (!this.W || !this.H) return;
+            if (!this.ready || !this.W || !this.H) return;
             try {
                 window.sessionStorage.setItem('trz-mapa-vista', JSON.stringify({ k: this.k, fx: this.tx / this.W, fy: this.ty / this.H }));
             } catch { /* sin almacenamiento (modo privado): el zoom simplemente no se recuerda */ }
@@ -778,6 +780,283 @@ Alpine.data('cohortMap', (config) => {
     };
 });
 
+/*
+ * La montaña del recorrido (x-mountain). El servidor ya dibuja el estado FINAL (la figura en su avance, la niebla donde corresponde);
+ * aquí solo se recorre animado, periodo por periodo, y CADA PERIODO SE RECORRE DISTINTO según cuánto costó (`pace`, que viene del
+ * servidor y se mide contra el ritmo que espera el plan): a pulso avanza a empujones con respiro y aliento agitado; a paso firme,
+ * parejo; a buen ritmo, rápido y con líneas de velocidad; un gran salto se agacha, se lanza y estalla al llegar; sin avance se
+ * queda respirando; si el avance bajó, resbala hacia atrás y tropieza. Al terminar se restauran tal cual los atributos que pintó el
+ * servidor, de modo que no hay salto ni diferencia de un píxel con lo que se vería sin JavaScript. Con «reducir movimiento» no se
+ * anima nada. La postura y la cadencia las pone el CSS a partir de data-pace; aquí solo se decide dónde está la figura y cuándo.
+ */
+Alpine.data('mountain', (config) => ({
+    frame: null,
+    observer: null,
+    printCleanup: null,
+
+    init() {
+        const root = this.$el;
+        const find = (selector) => root.querySelector(selector);
+        const trail = find('[data-mtn-trail]');
+        const climber = find('[data-mtn-climber]');
+        const flip = find('[data-mtn-flip]');
+        const fog = find('[data-mtn-fog]');
+        const traveled = find('[data-mtn-traveled]');
+        const burst = find('[data-mtn-burst]');
+        const pct = find('[data-mtn-pct]');
+        const term = find('[data-mtn-term]');
+        const note = find('[data-mtn-note]');
+        const stops = config.stops || [];
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        if (reduced || !trail || !climber || !flip || !fog || !traveled || !pct || !term || stops.length === 0 || typeof trail.getTotalLength !== 'function') {
+            root.setAttribute('data-ready', '');
+            return;
+        }
+
+        const total = trail.getTotalLength();
+        const span = config.base - config.top;
+        const markers = [...root.querySelectorAll('[data-mtn-stop]')];
+        const markerFor = (index) => markers.find((marker) => Number(marker.getAttribute('data-mtn-stop')) === index);
+        // Los campamentos van encima de la niebla: se destapan cuando la figura llega a su altura (y nunca están más arriba que la figura final).
+        const camps = [...root.querySelectorAll('[data-mtn-camp]')].map((el) => ({ el, y: Number(el.getAttribute('data-y')) }));
+
+        // Lo que pintó el servidor: al final se devuelve exactamente esto.
+        const final = {
+            climber: climber.getAttribute('transform'),
+            flip: flip.getAttribute('transform'),
+            fog: fog.getAttribute('transform'),
+            dash: traveled.getAttribute('stroke-dasharray'),
+            pct: pct.textContent,
+            term: term.textContent,
+            note: note ? note.textContent : '',
+            pose: climber.getAttribute('data-pose'),
+        };
+        // En la cima el servidor pinta a la figura de frente y con el gorro en alto (pose «cheer»): ese es el estado final.
+        const summit = final.pose === 'cheer';
+
+        // El sendero solo sube, así que cada altura tiene un único punto: se busca por bisección.
+        const lengthFor = (percent) => {
+            const target = config.base - span * percent / 100;
+            let low = 0;
+            let high = total;
+            for (let i = 0; i < 24; i++) {
+                const mid = (low + high) / 2;
+                if (trail.getPointAtLength(mid).y > target) low = mid; else high = mid;
+            }
+            return (low + high) / 2;
+        };
+
+        const render = (length, direction) => {
+            const point = trail.getPointAtLength(length);
+            climber.setAttribute('transform', `translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})`);
+            flip.setAttribute('transform', `scale(${direction} 1)`);
+            fog.setAttribute('transform', `translate(0 ${(point.y - config.lead).toFixed(1)})`);
+            traveled.setAttribute('stroke-dasharray', `${(length / total * 100).toFixed(2)} 100`);
+            pct.textContent = String(Math.max(0, Math.round((config.base - point.y) / span * 100)));
+            camps.forEach((camp) => { camp.el.style.opacity = point.y <= camp.y + 1 ? '' : '0'; });
+        };
+
+        // Curvas de velocidad: cada ritmo se mueve con la suya.
+        const ease = {
+            sine: (t) => -(Math.cos(Math.PI * t) - 1) / 2, // parejo: arranca y frena suave
+            quad: (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2), // ágil
+            out: (t) => 1 - Math.pow(1 - t, 3),
+            expo: (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -9 * t)), // lanzado: casi todo el tramo en el arranque
+            slip: (t) => t * t, // resbalón: se acelera cuesta abajo
+        };
+        // A pulso: empujones cortos con respiro entre ellos (paso… paso… paso).
+        const labored = (t, surges) => {
+            const part = Math.min(t * surges, surges - 1e-9);
+            const index = Math.floor(part);
+            const fraction = part - index;
+            const push = 0.68;
+            return { u: (index + ease.out(Math.min(1, fraction / push))) / surges, moving: fraction < push };
+        };
+
+        // Cuánto dura cada ritmo según los puntos del periodo `g`: lo que cuesta más, se ve más lento (menos distancia en más tiempo).
+        const personalities = {
+            slow: (g) => ({ move: 1250 + 90 * g, after: 300, surges: Math.max(2, Math.min(4, Math.round(g) + 1)) }),
+            steady: (g) => ({ move: 560 + 24 * g, after: 110, curve: ease.sine }),
+            travel: (g) => ({ move: Math.min(1300, 600 + 6 * g), after: 120, curve: ease.sine }),
+            fast: (g) => ({ move: 380 + 11 * g, after: 70, curve: ease.quad }),
+            leap: (g) => ({ lead: 190, move: 520 + 3 * g, after: 480, curve: ease.expo, burst: true }),
+            setback: (g) => ({ move: 520 + 18 * Math.abs(g), after: 340, curve: ease.slip }),
+            rest: () => ({ move: 0, after: 850 }),
+        };
+
+        // Línea de tiempo: por periodo, una preparación (si la hay), el tramo y una pausa al llegar.
+        let from = 0;
+        let clock = 0;
+        const legs = stops.map((stop, index) => {
+            const to = lengthFor(stop.p);
+            const plan = (personalities[stop.pace] || personalities.steady)(stop.change);
+            const last = index === stops.length - 1;
+            const leg = {
+                index, stop, from, to, start: clock, burst: Boolean(plan.burst), curve: plan.curve, surges: plan.surges,
+                lead: plan.lead || 0, move: to === from ? 0 : plan.move, after: last ? (plan.burst ? 700 : 0) : plan.after,
+            };
+            clock += leg.lead + leg.move + leg.after;
+            from = to;
+            return leg;
+        });
+        // Si el historial es largo se comprime todo por igual: se conserva cuánto más lento o rápido fue cada periodo.
+        const scale = Math.min(1, 6500 / clock);
+        legs.forEach((leg) => { leg.start *= scale; leg.lead *= scale; leg.move *= scale; leg.after *= scale; });
+        // La cima: una pausa para que se note que llegó y luego la fiesta (salto, gorro al aire, confeti). Se celebra completa la primera vez
+        // que se entra en la sesión; las siguientes veces la figura llega y ya está de frente, sin confeti, para que no canse.
+        const seen = (() => {
+            try { return window.sessionStorage.getItem('trz-cima') === '1'; } catch (error) { return false; }
+        })();
+        const hold = summit ? 250 : 0;
+        const party = summit && !seen ? 2900 : 0;
+        const walk = clock * scale;
+        const duration = walk + hold + party;
+
+        // Dos anillos que se abren en un punto del sendero (un gran salto, o la llegada a la cima).
+        const ring = (length) => {
+            if (!burst) return;
+            const point = trail.getPointAtLength(length);
+            burst.setAttribute('transform', `translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})`);
+            burst.removeAttribute('data-on');
+            burst.getBoundingClientRect(); // reinicia la animación si ya se había usado
+            burst.setAttribute('data-on', '');
+        };
+
+        const arrive = (leg) => {
+            term.textContent = leg.stop.label;
+            if (note) note.textContent = leg.stop.note || '';
+            const marker = markerFor(leg.index);
+            if (marker) marker.style.opacity = '1';
+            if (leg.burst) ring(leg.to);
+        };
+
+        let celebrating = false;
+        const celebrate = () => {
+            celebrating = true;
+            flip.setAttribute('transform', 'scale(1 1)');
+            climber.removeAttribute('data-walking');
+            climber.removeAttribute('data-pace');
+            climber.setAttribute('data-pose', 'cheer');
+            if (note && config.summitNote) note.textContent = config.summitNote;
+            root.setAttribute('data-celebrate', '');
+            ring(legs[legs.length - 1].to);
+            try { window.sessionStorage.setItem('trz-cima', '1'); } catch (error) { /* sin almacenamiento se celebra cada vez */ }
+        };
+
+        // Punto de partida: base, niebla completa y nada recorrido (y, si es la cima, caminando: la fiesta llega al final).
+        climber.removeAttribute('data-pose');
+        markers.forEach((marker) => { marker.style.opacity = '0'; });
+        term.textContent = stops[0].label;
+        if (note) note.textContent = '';
+        render(0, 1);
+        root.setAttribute('data-ready', '');
+
+        const finish = () => {
+            climber.setAttribute('transform', final.climber);
+            flip.setAttribute('transform', final.flip);
+            fog.setAttribute('transform', final.fog);
+            traveled.setAttribute('stroke-dasharray', final.dash);
+            pct.textContent = final.pct;
+            term.textContent = final.term;
+            if (note) note.textContent = final.note;
+            markers.forEach((marker) => { marker.style.opacity = ''; });
+            camps.forEach((camp) => { camp.el.style.opacity = ''; });
+            climber.removeAttribute('data-walking');
+            climber.removeAttribute('data-pace');
+            if (burst) burst.removeAttribute('data-on');
+            if (final.pose) climber.setAttribute('data-pose', final.pose); else climber.removeAttribute('data-pose');
+            root.removeAttribute('data-celebrate');
+            this.frame = null;
+        };
+
+        // Al imprimir (o guardar como PDF) se ve el estado final que dibujó el servidor, no el punto de partida ni una figura a medio camino:
+        // se detiene todo lo que estuviera en marcha y se restauran los atributos del servidor. `beforeprint` no existe en todos los
+        // navegadores; el cambio de `matchMedia('print')` cubre a los demás.
+        const settle = () => {
+            if (this.frame) cancelAnimationFrame(this.frame);
+            if (this.observer) {
+                this.observer.disconnect();
+                this.observer = null;
+            }
+            finish();
+        };
+        const printing = window.matchMedia('print');
+        const onPrintChange = (event) => { if (event.matches) settle(); };
+        window.addEventListener('beforeprint', settle);
+        if (typeof printing.addEventListener === 'function') printing.addEventListener('change', onPrintChange);
+        this.printCleanup = () => {
+            window.removeEventListener('beforeprint', settle);
+            if (typeof printing.removeEventListener === 'function') printing.removeEventListener('change', onPrintChange);
+        };
+
+        const play = () => {
+            const t0 = performance.now();
+            const arrived = new Set();
+
+            const tick = (now) => {
+                const t = now - t0;
+                if (t >= duration) return finish();
+
+                if (summit && party > 0 && !celebrating && t >= walk + hold) celebrate();
+                if (celebrating) {
+                    this.frame = requestAnimationFrame(tick);
+                    return;
+                }
+
+                const leg = [...legs].reverse().find((candidate) => t >= candidate.start) || legs[0];
+                const local = t - leg.start;
+                let length = leg.from;
+                let moving = false;
+
+                if (local >= leg.lead + leg.move) {
+                    length = leg.to;
+                } else if (local >= leg.lead) {
+                    const progress = (local - leg.lead) / leg.move;
+                    const step = leg.surges ? labored(progress, leg.surges) : { u: leg.curve(progress), moving: true };
+                    length = leg.from + (leg.to - leg.from) * step.u;
+                    moving = step.moving;
+                }
+
+                if (climber.getAttribute('data-pace') !== leg.stop.pace) climber.setAttribute('data-pace', leg.stop.pace);
+                const ahead = Math.min(total, Math.max(0, length + (leg.to >= leg.from ? 3 : -3)));
+                const direction = trail.getPointAtLength(ahead).x >= trail.getPointAtLength(length).x ? 1 : -1;
+                render(length, direction);
+                climber.toggleAttribute('data-walking', moving);
+
+                if (local >= leg.lead + leg.move && !arrived.has(leg.index)) {
+                    arrived.add(leg.index);
+                    arrive(leg);
+                }
+
+                this.frame = requestAnimationFrame(tick);
+            };
+
+            this.frame = requestAnimationFrame(tick);
+        };
+
+        // Se anima cuando se ve, no al cargar la página: si está más abajo, el recorrido se perdería sin que nadie lo viera.
+        if ('IntersectionObserver' in window) {
+            this.observer = new IntersectionObserver((entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) {
+                    this.observer.disconnect();
+                    this.observer = null;
+                    play();
+                }
+            }, { threshold: 0.4 });
+            this.observer.observe(root);
+        } else {
+            play();
+        }
+    },
+
+    destroy() {
+        if (this.frame) cancelAnimationFrame(this.frame);
+        if (this.observer) this.observer.disconnect();
+        if (this.printCleanup) this.printCleanup();
+    },
+}));
+
 // La lista «Piden atención» del panel sigue al filtro del mapa: muestra hasta 6 de las situaciones recientes que cumplen todos los tipos elegidos.
 Alpine.data('attentionList', (initial = []) => ({
     tipos: initial,
@@ -871,9 +1150,10 @@ window.addEventListener('pageshow', (event) => {
 
 // Tras un envío fallido (el servidor devuelve la misma pantalla con errores), el foco va al primer campo con error: quien
 // usa lector de pantalla oye el mensaje (aria-describedby) y quien está en el móvil no tiene que buscarlo.
-const focusFirstError = () => document.querySelector('[aria-invalid="true"]')?.focus();
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', focusFirstError);
-else focusFirstError();
+// Se corre DESPUÉS de arrancar Alpine y se salta los campos que siguen ocultos (un bloque `x-show`/`x-cloak` con el campo con error): `.focus()`
+// sobre un elemento oculto no hace nada y el foco no iba a ninguna parte.
+const focusFirstError = () => [...document.querySelectorAll('[aria-invalid="true"]')].find((field) => field.getClientRects().length > 0)?.focus();
 
 window.Alpine = Alpine;
 Alpine.start();
+Alpine.nextTick(focusFirstError);

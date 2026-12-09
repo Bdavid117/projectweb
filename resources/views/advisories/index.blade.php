@@ -27,7 +27,8 @@
         @if($students->isEmpty())
             <x-empty-state kind="historia" title="No hay estudiantes que coincidan con los filtros." text="Pruebe con otro nombre o quite el filtro de alertas." />
         @else
-            <table class="hidden w-full text-[15px] md:table">
+            <div class="hidden overflow-x-auto md:block">
+            <table class="w-full text-[15px]">
                 <caption class="sr-only">Estudiantes asignados</caption>
                 <thead>
                     <tr class="border-b-[1.5px] border-[var(--trz-linea)] text-[13px] font-semibold text-[var(--trz-texto-2)]">
@@ -42,7 +43,7 @@
                 <tbody>
                     @foreach($students as $row)
                         <tr class="border-b border-[var(--trz-linea)] hover:bg-[var(--trz-hilo-fondo)]">
-                            <th scope="row" class="py-3.5 pr-4 text-left font-normal"><a href="{{ $row['profileUrl'] }}" class="text-base font-semibold text-[var(--trz-tinta)] hover:text-[var(--trz-hilo-texto)] hover:underline">{{ $row['name'] }}</a></th>
+                            <th scope="row" class="py-3.5 pr-4 text-left font-normal [overflow-wrap:anywhere]"><a href="{{ $row['profileUrl'] }}" class="text-base font-semibold text-[var(--trz-tinta)] hover:text-[var(--trz-hilo-texto)] hover:underline">{{ $row['name'] }}</a></th>
                             <td class="px-4 py-3.5 text-[var(--trz-tinta)]">{{ $row['cohort'] }}</td>
                             <td class="px-4 py-3.5 text-[var(--trz-tinta)]">{{ $row['last'] }}</td>
                             <td class="px-4 py-3.5">
@@ -58,13 +59,18 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
 
             <ul class="flex flex-col md:hidden">
                 @foreach($students as $row)
                     <li class="flex flex-col gap-1.5 border-b border-[var(--trz-linea)] py-3.5 first:border-t">
                         <span class="flex items-center justify-between gap-3">
                             <a href="{{ $row['profileUrl'] }}" class="text-base font-semibold text-[var(--trz-tinta)] hover:underline">{{ $row['name'] }}</a>
-                            <span class="text-[15px] font-bold {{ $row['papaLow'] ? 'text-[var(--trz-alerta)]' : 'text-[var(--trz-tinta)]' }}">{{ $row['papa'] }}</span>
+                            @if($row['papaLow'])
+                                <span class="inline-flex items-center gap-1 text-[15px] font-bold text-[var(--trz-alerta)]"><x-ui-icon name="triangle-alert" class="h-3.5 w-3.5" /><span class="sr-only">PAPA bajo el mínimo:</span>{{ $row['papa'] }}</span>
+                            @else
+                                <span class="text-[15px] font-bold text-[var(--trz-tinta)]">{{ $row['papa'] }}</span>
+                            @endif
                         </span>
                         <span class="flex items-center justify-between gap-3">
                             <span class="text-[13px] text-[var(--trz-texto-2)]">{{ $row['cohort'] }} · última tutoría {{ $row['last'] }}</span>

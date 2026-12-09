@@ -1,6 +1,6 @@
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="Perfil psicosocial y de salud · Trayectoria Estudiantil">
     <x-page>
-        <x-page-header title="Perfil psicosocial y de salud" subtitle="Resultados reservados de {{ $student['name'] }}. Solo Coordinación puede verlos." :back="route('students.show', $student['id'])" back-label="{{ $student['name'] }}" />
+        <x-page-header title="Perfil psicosocial y de salud" :subtitle="'Resultados reservados de '.($student['name']).'. Solo Coordinación puede verlos.'" :back="route('students.show', $student['id'])" :back-label="($student['name'])" />
 
         <div class="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_420px]">
             <form method="POST" action="{{ route('health.update', $student['id']) }}" class="flex flex-col gap-6">

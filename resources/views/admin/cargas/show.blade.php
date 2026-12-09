@@ -2,8 +2,14 @@
     <x-page>
         <x-page-header title="Detalle de la carga" :subtitle="$typeLabel.' · '.$batch->archivo.' · '.$batch->created_at->format('d/m/Y H:i').' · '.$batch->user->name" :back="route('cargas.index')" back-label="Cargas desde Excel" />
 
-        <dl class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            @foreach([['Insertadas', $batch->filas_insertadas, 'Cuentas o registros nuevos.'], ['Actualizadas', $batch->filas_actualizadas, 'Ya existían y se completaron.'], ['Rechazadas', $batch->filas_error, 'No se guardaron: ver el motivo abajo.']] as [$label, $value, $note])
+        @php
+            $cards = [['Insertadas', $batch->filas_insertadas, 'Cuentas o registros nuevos.'], ['Actualizadas', $batch->filas_actualizadas, 'Ya existían y se completaron.'], ['Rechazadas', $batch->filas_error, 'No se guardaron: ver el motivo abajo.']];
+            if ($batch->skipped() > 0) {
+                $cards[] = ['Omitidas', $batch->skipped(), 'De otro plan: no son errores y no se guardaron.'];
+            }
+        @endphp
+        <dl class="grid grid-cols-1 gap-4 {{ count($cards) > 3 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3' }}">
+            @foreach($cards as [$label, $value, $note])
                 <div class="flex flex-col gap-1 rounded-[var(--radius-lg)] border border-[var(--trz-linea)] bg-[var(--trz-superficie)] p-5">
                     <dt class="text-sm font-semibold text-[var(--trz-texto-2)]">{{ $label }}</dt>
                     <dd class="font-display text-[34px] font-semibold leading-none {{ $label === 'Rechazadas' && $value > 0 ? 'text-[var(--trz-alerta)]' : 'text-[var(--trz-tinta)]' }}">{{ $value }}</dd>

@@ -5,7 +5,8 @@
  *
  *   php -S 127.0.0.1:8002 tools/mock-api/server.php
  *
- * y se usa con INSTITUTIONAL_API_URL=http://127.0.0.1:8002/estudiantes (cualquier ruta sirve; se puede añadir ?escenario=vacio, etc.).
+ * y se usa con INSTITUTIONAL_API_URL=http://127.0.0.1:8002/historia_academica/{periodo} (cualquier ruta sirve; si termina en un periodo, p. ej.
+ * …/2026_1, contesta ese periodo; se puede añadir ?escenario=vacio, etc.).
  * Cada petición que recibe se imprime en esta terminal: si el proyecto sincroniza y aquí no aparece nada, no está llegando.
  *
  *   MOCK_API_DOCUMENTS="1088000001,1088000002"   documentos que devuelve (por defecto, los de la siembra de demostración)
@@ -23,7 +24,7 @@ if (MockInstitutionalApi::isSlow($query)) {
 }
 
 $api = new MockInstitutionalApi((string) getenv('MOCK_API_TOKEN'), $documents ?: MockInstitutionalApi::DEFAULT_DOCUMENTS);
-$response = $api->handle($_SERVER['REQUEST_METHOD'] ?? 'GET', function_exists('getallheaders') ? getallheaders() : [], $query);
+$response = $api->handle($_SERVER['REQUEST_METHOD'] ?? 'GET', function_exists('getallheaders') ? getallheaders() : [], $query, $path);
 
 // A la consola del servidor: hora, consulta, respuesta y cuántos estudiantes entregó.
 error_log(sprintf(

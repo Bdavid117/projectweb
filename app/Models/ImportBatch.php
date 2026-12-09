@@ -19,6 +19,12 @@ class ImportBatch extends Model
         return is_array($decoded['rechazos'] ?? null) ? $decoded['rechazos'] : [];
     }
 
+    /** Filas que se dejaron pasar a propósito (por ejemplo, de otro plan): no son errores. */
+    public function skipped(): int
+    {
+        return (int) (json_decode((string) $this->log, true)['omitidas'] ?? 0);
+    }
+
     /** Avisos del cierre de la carga («Historia académica del periodo 2026-2: 450 registros.», «3 alertas nuevas.»). */
     public function notes(): array
     {

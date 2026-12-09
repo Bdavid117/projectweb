@@ -61,8 +61,9 @@ class ImportController extends Controller
         }
 
         return redirect()->route('cargas.show', $batch)->with('status', implode(' ', [sprintf(
-            'Carga procesada: %d insertadas, %d actualizadas y %d rechazadas.',
+            'Carga procesada: %d insertadas, %d actualizadas y %d rechazadas%s.',
             $batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error,
+            $batch->skipped() > 0 ? sprintf(' (%d omitidas por ser de otro plan)', $batch->skipped()) : '',
         ), ...$batch->notes()]));
     }
 

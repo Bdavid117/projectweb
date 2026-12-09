@@ -174,4 +174,20 @@ class ExperienceTest extends TestCase
         $this->put("/experiencias/{$experience->id}", $this->payload(['nombre' => 'Corregida']))->assertRedirect('/experiencias');
         $this->assertSame('pendiente', $experience->fresh()->estado());
     }
+
+    /** El error de «motivo» volvía en la sesión pero la pantalla no lo mostraba (el formulario estaba oculto y sin sitio para el mensaje). */
+    public function test_a_rejection_without_a_reason_shows_the_error_and_reopens_that_form(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $experience = Experience::orderBy('id')->firstOrFail()->replicate();
+        $experience->forceFill(['validada' => false, 'motivo_rechazo' => null, 'rechazada_por' => null])->save();
+        $this->signInSeeded(Role::Coordinacion);
+
+        $page = $this->followingRedirects()->from('/experiencias')->post("/experiencias/{$experience->id}/rechazo", ['motivo' => '   ', 'rechazo_id' => $experience->id])->getContent();
+
+        $this->assertStringContainsString('Indique el motivo del rechazo.', $page);
+        $this->assertStringContainsString('id="motivo-error-'.$experience->id.'"', $page);
+        $this->assertStringContainsString('aria-invalid="true"', $page);
+        $this->assertStringContainsString('x-data="{ rejecting: true }"', $page, 'El formulario con el error se abre solo.');
+    }
 }

@@ -19,6 +19,10 @@ return [
     // Cargas masivas desde Excel (RF-05, RF-12). PHP además limita la subida (`upload_max_filesize` / `post_max_size`).
     'import_max_kb' => 5120,
     'import_max_rows' => 2000,
+    // Tiempo mínimo (ms) de la respuesta de «Olvidé mi contraseña», exista o no la cuenta: iguala el costo y no delata qué correos están registrados.
+    'recovery_min_ms' => (int) env('PASSWORD_RECOVERY_MIN_MS', 800),
+    // Tope de estudiantes en el PDF del listado (se arma entero en memoria; ver ExportController::pdfRowLimit). Excel no tiene este límite.
+    'export_pdf_max_rows' => 600,
     // Planes (COD_PLAN del reporte institucional) que se aceptan en la carga de estudiantes, separados por comas en PROGRAM_PLAN_CODES. Vacío:
     // se acepta cualquiera. Útil porque el reporte puede traer a toda la facultad.
     'import_plan_codes' => array_values(array_filter(array_map('trim', explode(',', (string) env('PROGRAM_PLAN_CODES', ''))))),

@@ -62,7 +62,7 @@ class StudentDossier
                 'empresa' => $i->company->nombre,
                 'asesor' => $i->asesor ? 'Prof. '.$i->asesor->name : 'sin asignar',
                 'periodo' => $i->fecha_inicio->isoFormat('MMM YYYY').' – '.($i->fecha_fin ? $i->fecha_fin->isoFormat('MMM YYYY') : 'en curso'),
-                'estado' => $i->fecha_fin && $i->fecha_fin->isPast() ? 'Finalizada' : 'En curso',
+                'estado' => $i->isFinished() ? 'Finalizada' : 'En curso',
             ])->all(),
             'solicitudes' => $student->requests()->with(['type', 'term'])->latest('fecha_radicacion')->latest('id')->get()->map(function ($r) {
                 [$status] = Labels::requestStatus($r);

@@ -1,6 +1,6 @@
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="Nueva solicitud · Trayectoria Estudiantil">
     <x-page>
-        <x-page-header title="Nueva solicitud al comité asesor" subtitle="Los campos marcados con * son obligatorios." :back="route('requests.index')" back-label="{{ $isStaff ? 'Solicitudes' : 'Mis solicitudes' }}" />
+        <x-page-header title="Nueva solicitud al comité asesor" subtitle="Los campos marcados con * son obligatorios." :back="route('requests.index')" :back-label="($isStaff ? 'Solicitudes' : 'Mis solicitudes')" />
 
         @if($errors->any())
             <div role="alert" class="flex items-start gap-3.5 rounded-[var(--radius-lg)] border-[1.5px] border-[var(--trz-alerta)] bg-[var(--trz-alerta-fondo)] px-[18px] py-4">
@@ -50,10 +50,10 @@
                 @php($fileErrors = collect($errors->get('soportes.*'))->flatten()->merge($errors->get('soportes'))->unique())
                 <div class="flex flex-col gap-2" x-data="{ files: [] }">
                     <label for="soportes" class="text-sm font-semibold text-[var(--trz-tinta)]">Soportes</label>
-                    <label for="soportes" class="relative flex cursor-pointer flex-col items-center gap-1.5 rounded-[var(--radius-lg)] border-[1.5px] border-[var(--trz-borde-control)] bg-[var(--trz-superficie)] px-5 py-8 text-center hover:border-[var(--trz-tinta)] focus-within:border-[var(--trz-hilo)]">
+                    <label for="soportes" class="relative flex cursor-pointer flex-col items-center gap-1.5 rounded-[var(--radius-lg)] border-[1.5px] border-[var(--trz-borde-control)] bg-[var(--trz-superficie)] px-5 py-8 text-center hover:border-[var(--trz-tinta)] focus-within:border-[var(--trz-hilo)] has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-[color:var(--trz-hilo)]">
                         <x-ui-icon name="cloud-upload" class="h-7 w-7 text-[var(--trz-hilo-texto)]" />
                         <span class="text-base font-semibold text-[var(--trz-tinta)]">Seleccione los archivos de soporte</span>
-                        <input id="soportes" name="soportes[]" type="file" multiple accept=".pdf,.jpg,.jpeg,.png" class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        <input id="soportes" name="soportes[]" type="file" multiple accept=".pdf,.jpg,.jpeg,.png" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" @if($fileErrors->isNotEmpty()) aria-invalid="true" aria-describedby="soportes-error" @endif
                             @change="files = [...$event.target.files].map(f => ({ name: f.name, size: f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(1).replace('.', ',') + ' MB' }))" />
                         <span class="text-sm text-[var(--trz-texto-2)]">PDF, JPG o PNG · máximo 5 MB por archivo · hasta 5 archivos</span>
                     </label>
@@ -66,9 +66,13 @@
                             </li>
                         </template>
                     </ul>
-                    @foreach($fileErrors as $message)
-                        <p class="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--trz-alerta)]"><x-ui-icon name="circle-alert" class="h-3.5 w-3.5" />{{ $message }}</p>
-                    @endforeach
+                    @if($fileErrors->isNotEmpty())
+                        <div id="soportes-error" class="flex flex-col gap-1">
+                            @foreach($fileErrors as $message)
+                                <p class="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--trz-alerta)]"><x-ui-icon name="circle-alert" class="h-3.5 w-3.5" />{{ $message }}</p>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
 
                 <div class="flex flex-wrap gap-3 pt-1">

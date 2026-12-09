@@ -1,4 +1,4 @@
-<x-layouts.app :user="$user" :nav-groups="$navGroups" title="{{ $isStudent ? 'Mis experiencias' : 'Experiencias' }} · Trayectoria Estudiantil">
+<x-layouts.app :user="$user" :nav-groups="$navGroups" :title="($isStudent ? 'Mis experiencias' : 'Experiencias').' · Trayectoria Estudiantil'">
     <x-page>
         <x-page-header :title="$isStudent ? 'Mis experiencias formativas' : 'Experiencias formativas'" :subtitle="$experiences->total().' registradas · las valida Coordinación'.(($canCreate || $canReview) ? '' : ' · solo lectura')">
             @if($canCreate)
@@ -34,7 +34,7 @@
                             default => ['Pendiente', 'warning'],
                         };
                     @endphp
-                    <li class="flex flex-col gap-3.5 border-b border-[var(--trz-linea)] py-[18px]" x-data="{ rejecting: false }">
+                    <li class="flex flex-col gap-3.5 border-b border-[var(--trz-linea)] py-[18px]" x-data="{ rejecting: {{ old('rechazo_id') == $row['id'] && $errors->has('motivo') ? 'true' : 'false' }} }">
                         <div class="flex flex-wrap items-center gap-x-5 gap-y-3 sm:flex-nowrap">
                             <x-stream-mark kind="experiencia" :filled="$row['status'] === 'validada'" class="shrink-0" />
                             <div class="flex min-w-0 flex-1 basis-[60%] flex-col gap-1 sm:basis-auto">
@@ -63,9 +63,16 @@
                         @if($row['canReject'])
                             <form method="POST" action="{{ route('experiencias.reject', $row['id']) }}" x-show="rejecting" x-cloak x-transition.opacity class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--trz-linea)] bg-[var(--trz-superficie)] p-5">
                                 @csrf
+                                {{-- Si el motivo falla la validación, la página vuelve con este formulario abierto y su error a la vista. --}}
+                                <input type="hidden" name="rechazo_id" value="{{ $row['id'] }}">
+                                @php($motivoError = old('rechazo_id') == $row['id'] ? $errors->first('motivo') : '')
                                 <label for="motivo-{{ $row['id'] }}" class="text-sm font-semibold text-[var(--trz-tinta)]">Motivo del rechazo</label>
                                 <input id="motivo-{{ $row['id'] }}" type="text" name="motivo" required maxlength="1000" placeholder="Explique al estudiante qué debe corregir" aria-label="Motivo del rechazo"
+                                    @if($motivoError) aria-invalid="true" aria-describedby="motivo-error-{{ $row['id'] }}" @endif
                                     class="h-[var(--control-height)] w-full rounded-[var(--radius-md)] border-[1.5px] border-[var(--trz-borde-control)] bg-[var(--trz-superficie)] px-3.5 text-base text-[var(--trz-tinta)] hover:border-[var(--trz-tinta)] focus:border-[var(--trz-hilo)] md:text-[15px]" />
+                                @if($motivoError)
+                                    <p id="motivo-error-{{ $row['id'] }}" class="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--trz-alerta)]"><x-ui-icon name="circle-alert" class="h-3.5 w-3.5 shrink-0" />{{ $motivoError }}</p>
+                                @endif
                                 <p class="text-[13px] text-[var(--trz-texto-2)]">El estudiante verá este motivo y podrá corregir la experiencia.</p>
                                 <div class="flex flex-wrap gap-3">
                                     <x-button variant="danger" type="submit">Rechazar experiencia</x-button>

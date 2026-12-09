@@ -14,6 +14,20 @@ class ThesisEditTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Al crear el trabajo ya se exige un codirector distinto del director; al editarlo (por el estudiante) faltaba la misma regla. */
+    public function test_the_student_cannot_make_the_director_also_the_codirector(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $user = $this->signInSeeded(Role::Estudiante);
+        $thesis = Thesis::where('student_id', $user->student->id)->firstOrFail();
+        $before = $thesis->codirector_id;
+
+        $this->put('/trabajo-de-grado', ['titulo' => 'Título válido', 'codirector_id' => $thesis->director_id])
+            ->assertSessionHasErrors(['codirector_id' => 'El codirector no puede ser el mismo director.']);
+
+        $this->assertSame($before, $thesis->fresh()->codirector_id);
+    }
+
     public function test_student_edits_title_repository_and_codirector_and_it_is_audited(): void
     {
         $this->seed(DatabaseSeeder::class);

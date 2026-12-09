@@ -232,19 +232,34 @@ class InstitutionalStudentFileTest extends TestCase
 
     // --- plan -----------------------------------------------------------------------------------------------------------
 
-    public function test_with_a_configured_plan_the_students_of_other_plans_are_rejected(): void
+    /** El reporte puede traer a toda la facultad: los de otro plan no son errores (no deben llenar el detalle de rechazos), se omiten y se cuentan aparte. */
+    public function test_with_a_configured_plan_the_students_of_other_plans_are_skipped_not_rejected(): void
     {
         config(['program.import_plan_codes' => ['3068']]);
 
         $this->upload($this->report([
             $this->row(),
             $this->row(['DOCUMENTO' => 1088000142, 'EXPEDIENTE' => 32, 'CORREO' => 'd2@unal.edu.co', 'COD_PLAN' => '9999']),
+            $this->row(['DOCUMENTO' => 1088000143, 'EXPEDIENTE' => 33, 'CORREO' => 'd3@unal.edu.co', 'COD_PLAN' => '8888']),
         ]))->assertRedirect();
 
         $batch = $this->batch();
-        $this->assertSame([1, 0, 1], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error]);
-        $this->assertStringContainsString('9999', $batch->rejections()[0]['motivo']);
+        $this->assertSame([1, 0, 0], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error], 'Otro plan no es un error.');
+        $this->assertSame(2, $batch->skipped());
+        $this->assertSame([], $batch->rejections(), 'Los rechazos reales no se mezclan con las filas de otros planes.');
         $this->assertDatabaseMissing('students', ['documento' => '1088000142']);
+        $this->assertStringContainsString('2 omitidas', session('status'));
+        $this->get('/admin/cargas/'.$batch->id)->assertOk()->assertSee('Omitidas')->assertSee('otro plan');
+    }
+
+    public function test_with_a_configured_plan_a_row_without_plan_is_still_rejected(): void
+    {
+        config(['program.import_plan_codes' => ['3068']]);
+
+        $this->upload($this->report([$this->row(['COD_PLAN' => null])]))->assertRedirect();
+
+        $this->assertSame([0, 0, 1], [$this->batch()->filas_insertadas, $this->batch()->filas_actualizadas, $this->batch()->filas_error]);
+        $this->assertStringContainsString('Falta el código del plan', $this->batch()->rejections()[0]['motivo']);
     }
 
     public function test_without_a_configured_plan_every_row_is_accepted(): void
@@ -323,6 +338,22 @@ class InstitutionalStudentFileTest extends TestCase
         $this->assertStringContainsString('PAPA', $reasons);
         $this->assertStringContainsString('avance', $reasons);
         $this->assertStringContainsString('Catálogos', $reasons);
+    }
+
+    /** Un registro en un periodo futuro movía el «periodo actual» de toda la aplicación (AcademicTerm::current() toma el último con registros). */
+    public function test_a_papa_in_a_term_that_has_not_started_is_rejected_and_the_current_term_does_not_move(): void
+    {
+        Carbon::setTestNow('2026-11-20');
+        $before = AcademicTerm::current()->codigo;
+
+        $this->upload($this->report([$this->row(['PERIODO' => '2027-1'])]))->assertRedirect();
+
+        $batch = $this->batch();
+        $this->assertSame([0, 0, 1], [$batch->filas_insertadas, $batch->filas_actualizadas, $batch->filas_error]);
+        $this->assertStringContainsString('todavía no empieza', $batch->rejections()[0]['motivo']);
+        $this->assertDatabaseMissing('students', ['documento' => '1088000101']);
+        $this->assertSame($before, AcademicTerm::current()->codigo);
+        Carbon::setTestNow();
     }
 
     public function test_without_a_period_the_one_that_covers_today_is_used(): void

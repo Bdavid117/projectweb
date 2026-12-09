@@ -12,6 +12,7 @@ use App\Models\RequestAttachment;
 use App\Models\RequestType;
 use App\Models\Student;
 use App\Services\RequestWorkflow;
+use App\Support\Audit;
 use App\Support\Input;
 use App\Support\Labels;
 use App\Support\Navigation;
@@ -61,14 +62,10 @@ class RequestController extends Controller
             return back()->withInput()->withErrors(['tipo' => 'No hay un periodo académico vigente configurado.']);
         }
 
-        $solicitud = $workflow->file(
-            $student,
-            RequestType::findOrFail((int) $request->input('tipo')),
-            $term,
-            (string) $request->input('descripcion'),
-            $request->file('soportes', []),
-            $user,
-        );
+        $type = RequestType::findOrFail((int) $request->input('tipo'));
+        $solicitud = $workflow->file($student, $type, $term, (string) $request->input('descripcion'), $request->file('soportes', []), $user);
+
+        Audit::log($request, $solicitud, 'solicitud_radicada', [], ['tipo' => $type->nombre, 'periodo' => $term->codigo, 'soportes' => count($request->file('soportes', []))]);
 
         return redirect()->route('requests.show', $solicitud)->with('status', $this->filedMessage($workflow->repeatedCount($solicitud), $term->codigo));
     }
@@ -205,11 +202,15 @@ class RequestController extends Controller
     {
         $this->authorize('decide', $solicitud);
 
+        $before = $solicitud->estado;
+
         try {
             $workflow->startReview($solicitud, $request->user());
         } catch (DomainException $e) {
             return redirect()->route('requests.show', $solicitud)->withErrors(['estado' => $e->getMessage()]);
         }
+
+        Audit::log($request, $solicitud, 'solicitud_en_revision', ['estado' => $before], ['estado' => $solicitud->estado]);
 
         return redirect()->route('requests.show', $solicitud)->with('status', 'La solicitud pasó a revisión.');
     }
@@ -227,6 +228,9 @@ class RequestController extends Controller
         } catch (DomainException $e) {
             return redirect()->route('requests.show', $solicitud)->withErrors(['estado' => $e->getMessage()])->withInput();
         }
+
+        // Quedan la decisión y el acta (las observaciones viven en la solicitud y en su historial de estados).
+        Audit::log($request, $solicitud, 'solicitud_decidida', ['estado' => 'en_revision'], ['decision' => (string) $request->input('decision'), 'acta' => trim((string) $request->input('numero_acta'))]);
 
         return redirect()->route('requests.show', $solicitud)->with('status', 'Decisión registrada correctamente.');
     }

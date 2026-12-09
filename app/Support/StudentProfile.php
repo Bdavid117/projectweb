@@ -19,7 +19,7 @@ class StudentProfile
     /** @var array<string, array{0: string, 1: string}> */
     private const CATEGORY_STYLE = [
         'Investigación' => ['sparkles', 'primary'],
-        'Vinculación' => ['book-open', 'accent'],
+        'Vinculación' => ['book-open', 'review'],
         'Pasantía' => ['plane', 'restricted'],
         'Eventos y publicaciones' => ['mic', 'warning'],
         'Deporte y cultura' => ['trophy', 'success'],

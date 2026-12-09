@@ -41,6 +41,7 @@ class PasswordRecoveryController extends Controller
         ]);
 
         $email = Str::lower(trim($data['email']));
+        $started = hrtime(true);
 
         try {
             $status = Password::sendResetLink(['email' => $email, 'active' => true]);
@@ -54,7 +55,22 @@ class PasswordRecoveryController extends Controller
             $this->log($request, $user, 'contrasena_recuperacion_solicitada');
         }
 
+        $this->waitUntilMinimumTime($started);
+
         return redirect()->route('password.request')->with('status', self::SENT);
+    }
+
+    /**
+     * Con una cuenta real, crear el token cuesta ~200 ms (bcrypt); con una inexistente no cuesta nada, y esa diferencia dice qué correos están
+     * registrados aunque la respuesta sea idéntica. Se responde siempre después de un tiempo mínimo (`program.recovery_min_ms`).
+     */
+    private function waitUntilMinimumTime(int $started): void
+    {
+        $missing = (int) config('program.recovery_min_ms') - (int) ((hrtime(true) - $started) / 1e6);
+
+        if ($missing > 0) {
+            usleep($missing * 1000);
+        }
     }
 
     public function resetForm(Request $request, string $token): View

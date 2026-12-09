@@ -36,7 +36,7 @@
                             <th scope="row" class="py-3.5 pr-4 text-left font-semibold text-[var(--trz-tinta)] [overflow-wrap:anywhere]">{{ $row->name }}</th>
                             <td class="px-4 py-3.5 text-[var(--trz-texto-2)] [overflow-wrap:anywhere]">{{ $row->email }}</td>
                             <td class="px-4 py-3.5 text-[var(--trz-tinta)]">{{ $row->role->label() }}</td>
-                            <td class="px-4 py-3.5"><x-status-badge :text="$row->active ? 'Activo' : 'Inactivo'" :tone="$row->active ? 'success' : 'neutral'" :icon="$row->active ? null : 'circle'" /></td>
+                            <td class="px-4 py-3.5"><x-status-badge :text="$row->active ? 'Activo' : 'Inactivo'" :tone="$row->active ? 'success' : 'neutral'" :icon="$row->active ? null : 'circle-x'" /></td>
                             <td class="py-3.5 pl-4 text-right"><a href="{{ route('users.edit', $row) }}" class="text-[15px] font-semibold text-[var(--trz-hilo-texto)] hover:underline">Editar<span class="sr-only"> a {{ $row->name }}</span></a></td>
                         </tr>
                     @endforeach
@@ -49,7 +49,7 @@
                     <li class="flex flex-col gap-1.5 border-b border-[var(--trz-linea)] py-3.5 first:border-t">
                         <span class="flex items-center justify-between gap-3">
                             <span class="text-base font-semibold text-[var(--trz-tinta)]">{{ $row->name }}</span>
-                            <x-status-badge :text="$row->active ? 'Activo' : 'Inactivo'" :tone="$row->active ? 'success' : 'neutral'" :icon="$row->active ? null : 'circle'" />
+                            <x-status-badge :text="$row->active ? 'Activo' : 'Inactivo'" :tone="$row->active ? 'success' : 'neutral'" :icon="$row->active ? null : 'circle-x'" />
                         </span>
                         <span class="text-[13px] text-[var(--trz-texto-2)]">{{ $row->email }} · {{ $row->role->label() }}</span>
                         <a href="{{ route('users.edit', $row) }}" class="inline-flex w-fit text-[15px] font-semibold text-[var(--trz-hilo-texto)] hover:underline max-md:-my-2.5 max-md:min-h-11 max-md:items-center">Editar<span class="sr-only"> a {{ $row->name }}</span></a>

@@ -64,12 +64,4 @@ class Intervention extends Model
     {
         return self::ORIGEN_MODELS[$origen] ?? null;
     }
-
-    /** El registro de origen (solicitud, alerta o tutoría), o null si no hay enlace. */
-    public function origenModel(): ?Model
-    {
-        $class = self::modelForOrigen($this->origen);
-
-        return $class && $this->origen_id ? $class::find($this->origen_id) : null;
-    }
 }

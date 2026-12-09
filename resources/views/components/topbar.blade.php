@@ -8,7 +8,7 @@
     $pageTitle = $title ? trim(explode(' · ', $title)[0]) : null;
     // La campana llega ya llena: el número y la lista viajan en la página y solo se piden de nuevo al abrirla.
     $notifications = $account ? \App\Support\Notifications::for($account) : [];
-    $notificationCount = count($notifications);
+    $notificationCount = $account ? \App\Support\Notifications::total($account) : 0;
     $linkBase = 'relative inline-flex h-[var(--topbar-height)] items-center gap-1.5 whitespace-nowrap px-3.5 text-[15px] transition-colors';
 @endphp
 
@@ -16,7 +16,7 @@
     <div class="flex h-[var(--topbar-height)] items-center gap-3 px-[18px] sm:px-5 xl:px-7">
         {{-- Tablet (md a xl): la barra se pliega en un botón que abre el cajón. --}}
         <button type="button" class="hidden h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] border-[1.5px] border-[var(--trz-borde-control)] text-[var(--trz-tinta)] hover:bg-[var(--trz-hilo-fondo)] md:flex xl:hidden"
-            aria-label="Abrir el menú de navegación" x-data @click="$dispatch('nav-toggle')">
+            aria-label="Abrir el menú de navegación" data-nav-trigger x-data="{ open: false }" @nav-state.window="open = $event.detail" :aria-expanded="open ? 'true' : 'false'" aria-expanded="false" @click="$dispatch('nav-toggle')">
             <x-ui-icon name="menu" class="h-[22px] w-[22px]" />
         </button>
 
@@ -80,7 +80,7 @@
                 <div class="flex items-center justify-between border-b border-[var(--trz-linea)] px-[18px] py-3.5">
                     <h2 class="text-lg font-semibold text-[var(--trz-tinta)]">Notificaciones</h2>
                 </div>
-                <div x-ref="list"><x-notification-list :items="$notifications" /></div>
+                <div x-ref="list"><x-notification-list :items="$notifications" :more="max(0, $notificationCount - count($notifications))" /></div>
             </div>
         </div>
 

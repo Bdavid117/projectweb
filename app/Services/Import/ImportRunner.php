@@ -22,7 +22,7 @@ class ImportRunner
         $rows = SpreadsheetReader::read($path, $type);
         $maxLogged = (int) config('program.import_max_logged_rejections');
 
-        $inserted = $updated = $rejected = 0;
+        $inserted = $updated = $rejected = $skipped = 0;
         $rejections = [];
 
         foreach ($rows as ['line' => $line, 'data' => $data]) {
@@ -33,6 +33,8 @@ class ImportRunner
 
                 $result = DB::transaction(fn () => $type->import($data, $line, $request));
                 $result === 'insertada' ? $inserted++ : $updated++;
+            } catch (RowSkipped) {
+                $skipped++;
             } catch (RowRejected $e) {
                 $rejected++;
                 $reason = $e->getMessage();
@@ -66,11 +68,11 @@ class ImportRunner
             'filas_actualizadas' => $updated,
             'filas_ok' => $inserted + $updated,
             'filas_error' => $rejected,
-            'log' => json_encode(['rechazos' => $rejections, 'truncado' => $rejected > count($rejections), 'avisos' => $notes], JSON_UNESCAPED_UNICODE),
+            'log' => json_encode(['rechazos' => $rejections, 'truncado' => $rejected > count($rejections), 'omitidas' => $skipped, 'avisos' => $notes], JSON_UNESCAPED_UNICODE),
         ]);
 
         Audit::log($request, $batch, 'carga_realizada', [], [
-            'tipo' => $type->key(), 'archivo' => $batch->archivo, 'insertadas' => $inserted, 'actualizadas' => $updated, 'rechazadas' => $rejected,
+            'tipo' => $type->key(), 'archivo' => $batch->archivo, 'insertadas' => $inserted, 'actualizadas' => $updated, 'rechazadas' => $rejected, 'omitidas' => $skipped,
         ]);
 
         return $batch;

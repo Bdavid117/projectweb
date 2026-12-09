@@ -182,7 +182,8 @@ class AlertEngineTest extends TestCase
 
         $this->assertSame([], (new AlertRules)->run(), 'Ya se atendió en este periodo: no se vuelve a avisar cada día.');
 
-        Alert::where('student_id', $low->id)->update(['fecha_deteccion' => '2026-03-01']);
+        // «Un periodo después»: la alerta se detectó y se atendió en el periodo anterior (la fecha de atención es su última modificación).
+        Alert::where('student_id', $low->id)->update(['fecha_deteccion' => '2026-03-01', 'updated_at' => '2026-03-10 09:00:00']);
         $this->assertCount(1, (new AlertRules)->run(), 'Un periodo después, si el PAPA sigue bajo, se avisa de nuevo.');
         $this->assertSame(2, Alert::where('student_id', $low->id)->count());
     }

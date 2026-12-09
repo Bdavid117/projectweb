@@ -52,6 +52,58 @@ class StudentExportTest extends TestCase
         $this->assertStringStartsWith('%PDF', $response->getContent());
     }
 
+    /** Dompdf arma todo el PDF en memoria (~0,35 MB por estudiante): con ~1000 estudiantes el listado agotaba los 128 MB y daba un 500. */
+    public function test_a_pdf_list_too_big_for_memory_is_refused_with_a_clear_message_and_is_not_recorded_as_exported(): void
+    {
+        config(['program.export_pdf_max_rows' => 3]);
+        $this->signInSeeded(Role::Coordinacion);
+
+        $response = $this->from('/estudiantes')->get('/estudiantes/exportar?formato=pdf');
+
+        $response->assertRedirect('/estudiantes');
+        $this->assertStringContainsString('El PDF admite hasta 3 estudiantes', session('error'));
+        $this->assertStringContainsString('exporte a Excel', session('error'));
+        $this->assertSame(0, AuditLog::where('accion', 'exportacion_listado')->count(), 'Lo que no se entregó no cuenta como exportado.');
+    }
+
+    public function test_the_excel_list_has_no_such_limit_and_a_pdf_within_the_limit_is_delivered_and_recorded(): void
+    {
+        config(['program.export_pdf_max_rows' => 3]);
+        $this->signInSeeded(Role::Coordinacion);
+        $this->get('/estudiantes/exportar')->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        config(['program.export_pdf_max_rows' => 100]);
+        $this->get('/estudiantes/exportar?formato=pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertSame(1, AuditLog::where('accion', 'exportacion_listado')->where('valores_nuevos->formato', 'pdf')->count());
+    }
+
+    /** Un estudiante puede escribir su propio nombre (RF-06) y Coordinación abre la exportación en Excel: un texto «=…» no puede ser una fórmula. */
+    public function test_text_that_looks_like_a_formula_is_exported_as_text_in_every_excel_file(): void
+    {
+        $juan = $this->juan();
+        $juan->user->forceFill(['name' => '=HYPERLINK("http://evil.example","x")'])->save();
+        $this->signInSeeded(Role::Coordinacion);
+
+        foreach (['/estudiantes/exportar', '/estudiantes/'.$juan->id.'/exportar'] as $url) {
+            $file = $this->get($url)->streamedContent();
+            $path = tempnam(sys_get_temp_dir(), 'xl').'.xlsx';
+            file_put_contents($path, $file);
+            $zip = new \ZipArchive;
+            $zip->open($path);
+            $xml = '';
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                if (str_starts_with($zip->getNameIndex($i), 'xl/worksheets/') || $zip->getNameIndex($i) === 'xl/sharedStrings.xml') {
+                    $xml .= $zip->getFromIndex($i);
+                }
+            }
+            $zip->close();
+            @unlink($path);
+
+            $this->assertStringNotContainsString('<f>', $xml, "{$url}: una celda quedó como fórmula.");
+            $this->assertStringContainsString('HYPERLINK', $xml, "{$url}: el texto sí debe aparecer, como texto.");
+        }
+    }
+
     public function test_only_staff_can_export_the_list(): void
     {
         $this->signInSeeded(Role::Estudiante);

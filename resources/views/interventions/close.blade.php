@@ -1,6 +1,6 @@
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="Cerrar intervención · Trayectoria Estudiantil">
     <x-page>
-        <x-page-header title="Cerrar intervención" subtitle="Registre el resultado del acompañamiento. Una vez cerrada, queda como parte de la historia del estudiante." :back="route('students.show', $student['id'])" back-label="{{ $student['name'] }}" />
+        <x-page-header title="Cerrar intervención" subtitle="Registre el resultado del acompañamiento. Una vez cerrada, queda como parte de la historia del estudiante." :back="route('students.show', $student['id'])" :back-label="($student['name'])" />
 
         <div class="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1fr)_420px]">
             <form method="POST" action="{{ route('interventions.do-close', $intervention['id']) }}" class="flex flex-col gap-6">

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SyncLog extends Model
 {
@@ -19,5 +20,11 @@ class SyncLog extends Model
     public function term(): BelongsTo
     {
         return $this->belongsTo(AcademicTerm::class, 'term_id');
+    }
+
+    /** Los datos que la API entregó en esta corrida. */
+    public function rows(): HasMany
+    {
+        return $this->hasMany(SyncLogRow::class);
     }
 }

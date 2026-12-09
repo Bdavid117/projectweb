@@ -2,10 +2,13 @@
 
 namespace App\Support;
 
+use App\Models\AcademicRecord;
 use App\Models\Experience;
 use App\Models\Internship;
 use App\Models\Student;
 use App\Models\Thesis;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 
 /** Datos del panel propio del estudiante: solo lee lo que pertenece a la ficha recibida. */
 class StudentDashboard
@@ -13,7 +16,8 @@ class StudentDashboard
     public static function for(Student $student): array
     {
         $header = StudentProfile::header($student);
-        $latest = $student->academicRecords()->with('term')->get()->sortBy(fn ($r) => $r->term->fecha_inicio)->last();
+        $records = $student->academicRecords()->with('term')->get()->sortBy(fn ($r) => $r->term->fecha_inicio)->values();
+        $latest = $records->last();
 
         $requests = $student->requests()->with('type')->latest('fecha_radicacion')->limit(5)->get()
             ->map(fn ($r) => [
@@ -40,7 +44,7 @@ class StudentDashboard
                 'open' => $student->requests()->whereIn('estado', ['radicada', 'en_revision'])->count(),
                 'experiences' => $experiences,
             ],
-            'journey' => self::journey($student, $header, $progress, $internship, $thesis),
+            'journey' => self::journey($header, $records, $internship, $thesis),
             'header' => $header,
             'requests' => $requests,
             'thesis' => $thesis ? ['title' => $thesis->titulo ?? 'Sin título', 'status' => ucfirst(str_replace('_', ' ', $thesis->estado))] : null,
@@ -49,14 +53,17 @@ class StudentDashboard
     }
 
     /**
-     * Recorrido del estudiante: ingreso, práctica, trabajo de grado y grado. `state` es done, current o pending.
-     * La práctica y el trabajo no tienen un punto fijo en el plan: la vista los ubica hacia el final del recorrido.
+     * Recorrido del estudiante: ingreso, práctica, trabajo de grado y grado (`state` es done, current o pending) y el avance de cada
+     * periodo con registro, que la montaña recorre parada por parada. La práctica y el trabajo no tienen un punto fijo en el plan:
+     * por eso van como lista de hitos y no sobre la montaña.
+     *
+     * @param  Collection<int, AcademicRecord>  $records  del más antiguo al más reciente
      */
-    private static function journey(Student $student, array $header, ?int $progress, ?Internship $internship, ?Thesis $thesis): array
+    private static function journey(array $header, Collection $records, ?Internship $internship, ?Thesis $thesis): array
     {
         $internshipState = match (true) {
             $internship === null => 'pending',
-            $internship->fecha_fin === null || $internship->fecha_fin->isFuture() => 'current',
+            ! $internship->isFinished() => 'current',
             default => 'done',
         };
         $thesisState = match (true) {
@@ -66,8 +73,21 @@ class StudentDashboard
             default => 'done',
         };
 
+        $history = $records->map(fn (AcademicRecord $r) => [
+            'period' => Labels::termLabel($r->term),
+            'advance' => $r->porcentaje_avance === null ? null : (int) round((float) $r->porcentaje_avance),
+        ])->all();
+
+        // Con el plan completo (último avance conocido en 100 %, lo mismo que celebra la montaña) el grado es lo que sigue.
+        $known = array_values(array_filter(array_column($history, 'advance'), fn ($advance) => $advance !== null));
+        $complete = $known !== [] && end($known) >= 100;
+
         return [
-            'progress' => $progress,
+            'history' => $history,
+            'camps' => array_values(array_filter([
+                self::camp('practica', $internshipState, $records, $internship?->term?->fecha_inicio ?? $internship?->fecha_inicio),
+                self::camp('trabajo', $thesisState, $records, $thesis?->term?->fecha_inicio),
+            ])),
             'steps' => [
                 ['key' => 'ingreso', 'title' => 'Ingreso', 'detail' => $header['cohort'], 'state' => 'done'],
                 ['key' => 'practica', 'title' => 'Práctica', 'state' => $internshipState, 'detail' => match ($internshipState) {
@@ -78,8 +98,27 @@ class StudentDashboard
                 ['key' => 'trabajo', 'title' => 'Trabajo de grado', 'state' => $thesisState, 'detail' => $thesis
                     ? ucfirst(Labels::thesisModality($thesis->modalidad)).', '.($thesis->estado === 'en_desarrollo' ? 'desde '.Labels::termLabel($thesis->term) : mb_strtolower(Thesis::statusBadge($thesis->estado)[0]))
                     : 'Sin registrar'],
-                ['key' => 'grado', 'title' => 'Grado', 'state' => 'pending', 'detail' => 'Meta del plan'],
+                ['key' => 'grado', 'title' => 'Grado', 'state' => $complete ? 'current' : 'pending', 'detail' => $complete ? 'Plan de estudios completo' : 'Meta del plan'],
             ],
         ];
+    }
+
+    /**
+     * El campamento de un hito (práctica o trabajo de grado): el avance que llevaba el estudiante cuando lo empezó, que es el del último
+     * registro con dato cuyo periodo empezó en esa fecha o antes (el periodo en que se registró el hito, o su fecha de inicio si no tiene
+     * periodo). Un hito sin registrar o cancelado (`pending`), sin fecha o sin ningún registro anterior no lleva campamento: no se inventa un sitio.
+     *
+     * @param  Collection<int, AcademicRecord>  $records  del más antiguo al más reciente
+     * @return array{key: string, state: string, p: int}|null
+     */
+    private static function camp(string $key, string $state, Collection $records, ?CarbonInterface $since): ?array
+    {
+        if ($state === 'pending' || $since === null) {
+            return null;
+        }
+
+        $record = $records->filter(fn (AcademicRecord $r) => $r->porcentaje_avance !== null && $r->term->fecha_inicio->lte($since))->last();
+
+        return $record ? ['key' => $key, 'state' => $state, 'p' => (int) round((float) $record->porcentaje_avance)] : null;
     }
 }

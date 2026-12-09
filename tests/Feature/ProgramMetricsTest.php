@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Role;
+use App\Models\AcademicRecord;
 use App\Models\Alert;
+use App\Models\Student;
 use App\Models\TutorAssignment;
 use App\Models\User;
 use App\Support\ProgramMetrics;
@@ -169,6 +172,51 @@ class ProgramMetricsTest extends TestCase
         foreach ($map['filters'] as $filter) {
             $this->assertNotSame('', $filter['label']);
         }
+    }
+
+    public function test_reaching_one_hundred_this_period_tags_the_dot_and_feeds_the_headline_from_the_same_points(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $summits = fn () => (new ProgramMetrics)->panel();
+        $tagged = fn (array $panel) => collect($panel['cohortMap']['rows'])->pluck('dots')->flatten(1)->filter(fn ($d) => in_array('cima', $d['tags'], true))->pluck('code')->all();
+        $record = fn (string $code, string $term) => AcademicRecord::where('student_id', Student::where('codigo', $code)->value('id'))->whereHas('term', fn ($q) => $q->where('codigo', $term));
+
+        $this->assertSame(0, $summits()['headline']['summits']);
+        $this->assertNull(collect($summits()['cohortMap']['filters'])->firstWhere('key', 'cima'), 'Sin cumbres no hay botón.');
+
+        // Juan estaba en el 63 % y este periodo llega al 100 %.
+        $record('2020123', '2026-2')->update(['porcentaje_avance' => 100]);
+        // Una estudiante sin periodo anterior que aparece ya en el 100 % es historia cargada de golpe, no un logro del periodo.
+        $record('2019087', '2026-2')->update(['porcentaje_avance' => 100]);
+
+        $panel = $summits();
+        $this->assertSame(['2020123'], $tagged($panel));
+        $this->assertSame(1, $panel['headline']['summits'], 'La frase y las marcas salen de los mismos puntos.');
+        $filter = collect($panel['cohortMap']['filters'])->firstWhere('key', 'cima');
+        $this->assertSame(['key' => 'cima', 'label' => 'Llegaron a la cima', 'count' => 1], $filter);
+        $this->assertContains('cima', ProgramMetrics::mapKinds(), 'La dirección ?tipo=cima es válida.');
+
+        // Si ya estaba en el 100 % el periodo anterior, ya había llegado: no cuenta otra vez.
+        $record('2020123', '2023-1')->update(['porcentaje_avance' => 100]);
+        $this->assertSame(0, $summits()['headline']['summits']);
+    }
+
+    public function test_the_headline_sentence_about_summits_follows_the_viewer_and_links_to_the_filtered_map(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $coordination = $this->signInSeeded(Role::Coordinacion);
+
+        $this->get('/panel')->assertOk()->assertDontSee('llegó a la cima este periodo')->assertDontSee('llegaron a la cima este periodo');
+
+        AcademicRecord::where('student_id', Student::where('codigo', '2020123')->value('id'))->whereHas('term', fn ($q) => $q->where('codigo', '2026-2'))->update(['porcentaje_avance' => 100]);
+
+        $html = $this->get('/panel')->assertOk()->getContent();
+        $this->assertStringContainsString('Un estudiante llegó a la cima este periodo: completó el plan de estudios.', $html);
+        $this->assertStringContainsString('tipo=cima', $html, 'La frase lleva al mapa ya filtrado.');
+        $this->assertStringContainsString('data-summit', $this->get('/panel?tipo=cima')->assertOk()->getContent());
+        $this->assertStringNotContainsString('se graduó', $html);
+
+        $this->assertNotNull($coordination);
     }
 
     public function test_a_professor_only_gets_dots_and_counts_for_their_own_tutees(): void

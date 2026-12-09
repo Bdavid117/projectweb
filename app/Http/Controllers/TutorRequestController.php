@@ -41,6 +41,7 @@ class TutorRequestController extends Controller
                 ->where('users.name', 'ilike', '%'.addcslashes($search, '\\%_').'%')
                 ->orWhere('students.codigo', 'ilike', '%'.addcslashes($search, '\\%_').'%'))
             ->orderBy('users.name')
+            ->orderBy('students.id')
             ->limit(self::MAX_RESULTS)
             ->get()
             ->map(fn (Student $s) => [

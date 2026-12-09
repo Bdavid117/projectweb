@@ -77,12 +77,20 @@ class AlertRules
         $existing = Alert::whereIn('student_id', $found->map(fn ($f) => $f[0]->id)->unique())->get()->groupBy(fn ($a) => $a->student_id.'|'.$a->tipo);
         $created = [];
 
+        $raisedNow = [];
+
         foreach ($found as [$student, $tipo, $detail]) {
-            // Abierta, o atendida dentro de este mismo periodo: no se repite.
-            $blocks = $existing->get($student->id.'|'.$tipo, collect())->contains(fn ($a) => ! $a->atendida || $a->fecha_deteccion >= $term->fecha_inicio);
-            if ($blocks) {
+            $key = $student->id.'|'.$tipo;
+            // Abierta, o atendida dentro de este mismo periodo (la alerta no guarda cuándo se atendió: se usa su última modificación, que es
+            // el momento de atenderla; así una alerta detectada en el periodo anterior pero atendida en este tampoco vuelve al día siguiente).
+            $blocks = $existing->get($key, collect())->contains(fn ($a) => ! $a->atendida
+                || $a->fecha_deteccion >= $term->fecha_inicio
+                || $a->updated_at?->startOfDay() >= $term->fecha_inicio);
+            // Una regla puede dar varios hallazgos para un mismo estudiante en la misma corrida (dos tipos de solicitud repetidos): una sola alerta.
+            if ($blocks || isset($raisedNow[$key])) {
                 continue;
             }
+            $raisedNow[$key] = true;
             $dryRun || Alert::create(['student_id' => $student->id, 'tipo' => $tipo, 'detalle' => $detail, 'fecha_deteccion' => today(), 'atendida' => false]);
             $created[] = ['student_id' => $student->id, 'name' => $student->user?->name ?? $student->codigo, 'code' => $student->codigo, 'tipo' => $tipo, 'detalle' => $detail];
         }

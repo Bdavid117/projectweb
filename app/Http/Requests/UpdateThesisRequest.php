@@ -20,7 +20,14 @@ class UpdateThesisRequest extends FormRequest
         return [
             'titulo' => ['required', 'string', 'max:255'],
             'repositorio_url' => ['nullable', 'url:http,https', 'max:255'],
-            'codirector_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', Role::Profesor->value)],
+            'codirector_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', Role::Profesor->value), function (string $attribute, mixed $value, \Closure $fail) {
+                // El formulario no trae al director (lo fija Coordinación): se compara con el que ya tiene el trabajo.
+                $director = Thesis::where('student_id', $this->user()->student->id)->value('director_id');
+
+                if ($value !== null && $value !== '' && $director !== null && (int) $value === (int) $director) {
+                    $fail('El codirector no puede ser el mismo director.');
+                }
+            }],
         ];
     }
 

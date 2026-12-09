@@ -14,6 +14,33 @@ class Notifications
 {
     private const LIMIT = 5;
 
+    /** Una solicitud ya decidida sigue siendo una novedad para el estudiante solo durante estos días (no hay «leído/no leído»). */
+    private const RECENT_DAYS = 14;
+
+    /**
+     * Cuántas cosas hay pendientes en total para el número de la campana. La lista que se muestra tiene tope (`LIMIT`): con 40 solicitudes sin
+     * decisión el número tiene que decir 40, no 5.
+     */
+    public static function total(User $user): int
+    {
+        return match ($user->role) {
+            Role::Coordinacion => CommitteeRequest::where('estado', '!=', 'con_decision')->count()
+                + Experience::where('validada', false)->whereNull('motivo_rechazo')->count(),
+            Role::Profesor => Alert::whereIn('student_id', TutorAssignment::studentIdsOf($user))->where('atendida', false)->count(),
+            Role::Estudiante => $user->student === null ? 0
+                : TutorRequest::where('student_id', $user->student->id)->where('estado', TutorRequest::PENDING)->count()
+                    + self::studentRequests($user->student->id)->count(),
+        };
+    }
+
+    /** Solicitudes del estudiante que cuentan como novedad: las que siguen en trámite y las decididas hace poco. */
+    private static function studentRequests(int $studentId)
+    {
+        return CommitteeRequest::where('student_id', $studentId)->where(fn ($q) => $q
+            ->where('estado', '!=', 'con_decision')
+            ->orWhere('updated_at', '>=', now()->subDays(self::RECENT_DAYS)));
+    }
+
     /** @return list<array{icon: string, text: string, meta: string, url: string}> */
     public static function for(User $user): array
     {
@@ -80,7 +107,7 @@ class Notifications
                 'url' => route('my-tutor.show'),
             ]);
 
-        $requests = CommitteeRequest::with('type')->where('student_id', $studentId)
+        $requests = self::studentRequests($studentId)->with('type')
             ->latest('updated_at')->limit(self::LIMIT)->get()
             ->map(fn (CommitteeRequest $r) => [
                 'at' => $r->updated_at,

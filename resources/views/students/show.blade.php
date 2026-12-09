@@ -1,4 +1,4 @@
-<x-layouts.app :user="$user" :nav-groups="$navGroups" title="{{ $student['name'] }} · Trayectoria Estudiantil">
+<x-layouts.app :user="$user" :nav-groups="$navGroups" :title="($student['name']).' · Trayectoria Estudiantil'">
     <x-page class="print:gap-6 print:px-0 print:pt-0">
         <div class="flex flex-col gap-6">
             <x-back-link href="/estudiantes" class="print:hidden">Estudiantes</x-back-link>

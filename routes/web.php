@@ -55,7 +55,8 @@ Route::middleware('guest')->group(function () {
     Route::post('/restablecer-contrasena', [PasswordRecoveryController::class, 'reset'])->middleware('throttle:5,1,recuperacion')->name('password.update');
 });
 
-Route::middleware(['auth', 'active'])->group(function () {
+// `auth.session`: una sesión abierta deja de valer cuando cambia la contraseña de la cuenta (recuperación o restablecida por Coordinación).
+Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/notificaciones', NotificationController::class)->name('notifications.index');
@@ -188,6 +189,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/admin/cargas', [AdminController::class, 'imports'])->name('cargas.index');
         // RF-13 y RF-17: sincronización con la API institucional, su registro y el reintento de las fallidas.
         Route::get('/admin/sincronizaciones', [SyncController::class, 'index'])->name('sync.index');
+        Route::get('/admin/sincronizaciones/{sincronizacion}', [SyncController::class, 'show'])->name('sync.show');
         Route::post('/admin/sincronizaciones', [SyncController::class, 'run'])->name('sync.run');
         Route::post('/admin/sincronizaciones/{sincronizacion}/reintentar', [SyncController::class, 'retry'])->name('sync.retry');
         // RF-05 y RF-12: cargas masivas desde Excel, con su plantilla y el detalle de cada lote.

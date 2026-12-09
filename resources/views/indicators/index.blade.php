@@ -54,7 +54,8 @@
         </div>
 
         <x-section title="Solicitudes por tipo y estado" :note="'Periodo '.$termLabel.'.'">
-            <table class="hidden w-full text-[15px] md:table">
+            <div class="hidden overflow-x-auto md:block">
+            <table class="w-full text-[15px]">
                 <caption class="sr-only">Solicitudes del periodo {{ $termLabel }} por tipo y estado</caption>
                 <thead>
                     <tr class="border-b-[1.5px] border-[var(--trz-linea)] text-[13px] font-semibold text-[var(--trz-texto-2)]">
@@ -77,6 +78,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
             <ul class="flex flex-col border-t border-[var(--trz-linea)] md:hidden">
                 @foreach($requestsByType as $row)
                     <li class="flex flex-col gap-1 border-b border-[var(--trz-linea)] py-3.5">

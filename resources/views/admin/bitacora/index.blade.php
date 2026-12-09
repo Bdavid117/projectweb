@@ -26,8 +26,8 @@
                 <div class="w-full sm:w-[210px]"><x-filter-select name="tipo" all="Tipo de registro: todos" :options="$typeOptions" :selected="$filters['tipo']" /></div>
                 <div class="w-full sm:w-[200px]"><x-filter-select name="autor" all="Autor: todos" :options="$authorOptions" :selected="$filters['autor'] ?: null" /></div>
                 <x-search-field name="registro" :value="$filters['registro'] ?: ''" placeholder="N.º de registro" />
-                <div class="w-full sm:w-[165px]"><x-form-field label="Desde" name="desde" type="date" :value="$filters['desde']" /></div>
-                <div class="w-full sm:w-[165px]"><x-form-field label="Hasta" name="hasta" type="date" :value="$filters['hasta']" /></div>
+                <div class="w-full sm:w-[165px]"><x-form-field label="Desde" name="desde" type="date" icon="calendar" :value="$filters['desde']" /></div>
+                <div class="w-full sm:w-[165px]"><x-form-field label="Hasta" name="hasta" type="date" icon="calendar" :value="$filters['hasta']" /></div>
                 <x-button variant="secondary" type="submit">Filtrar</x-button>
             </x-filter-bar>
         @endif

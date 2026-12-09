@@ -37,7 +37,7 @@
                         </li>
                         @if($loop->last)</ul>@endif
                     @empty
-                        <x-empty-state kind="solicitar" title="No se encontró ningún estudiante con «{{ $search }}»." text="Revise la ortografía o pruebe con el código." />
+                        <x-empty-state kind="solicitar" :title="'No se encontró ningún estudiante con «'.($search).'».'" text="Revise la ortografía o pruebe con el código." />
                     @endforelse
                 </div>
             @endif

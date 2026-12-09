@@ -11,6 +11,7 @@ use App\Support\StudentDossier;
 use App\Support\StudentRoster;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -21,12 +22,18 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ExportController extends Controller
 {
     /** Exporta el listado de estudiantes respetando los filtros y el alcance del rol (RF-39). */
-    public function students(Request $request): StreamedResponse|Response
+    public function students(Request $request): StreamedResponse|Response|RedirectResponse
     {
         $user = $request->user();
         $term = AcademicTerm::current();
         $filters = StudentRoster::filters($request);
         $rows = StudentRoster::rows(StudentRoster::query($user, $filters, $term), $term);
+
+        // El PDF se arma entero en memoria: si no cabe se dice con claridad (y se ofrece Excel) en vez de morir con un 500. Lo que no se
+        // entrega no queda en la bitácora como exportado.
+        if ($this->isPdf($request) && count($rows) > ($max = $this->pdfRowLimit())) {
+            return redirect()->back(302, [], route('students.index'))->with('error', "El PDF admite hasta {$max} estudiantes y hay ".count($rows).' con los filtros aplicados: filtre por cohorte o estado, o exporte a Excel, que no tiene este límite.');
+        }
 
         // RF-39: cada exportación queda en la bitácora (qué, quién, formato y con qué filtros).
         Audit::log($request, $user, 'exportacion_listado', [], [
@@ -38,6 +45,44 @@ class ExportController extends Controller
         return $this->isPdf($request)
             ? $this->listPdf($rows, $this->describeFilters($filters), $user->name)
             : $this->listExcel($rows);
+    }
+
+    /**
+     * Cuántos estudiantes caben en un PDF sin agotar la memoria. Dompdf arma todo en memoria: medido, ~40 MB de base y ~0,35 MB por estudiante
+     * (71 → 54 MB, 251 → 94 MB, 757 → 252 MB), de modo que con el límite habitual de 128 MB fallaba hacia los 360. Se intenta subir el límite
+     * a 256 MB y el tope sale del límite que realmente quede y de `program.export_pdf_max_rows`.
+     */
+    private function pdfRowLimit(): int
+    {
+        $limit = $this->memoryLimitBytes();
+
+        if ($limit !== -1 && $limit < 256 * 1048576) {
+            @ini_set('memory_limit', '256M');
+            $limit = $this->memoryLimitBytes();
+        }
+
+        $cap = (int) config('program.export_pdf_max_rows');
+
+        return $limit === -1 ? $cap : min($cap, max(25, intdiv($limit - 40 * 1048576, (int) (0.35 * 1048576))));
+    }
+
+    /** `memory_limit` de PHP en bytes («128M» → 134217728); -1 es sin límite. */
+    private function memoryLimitBytes(): int
+    {
+        $raw = trim((string) ini_get('memory_limit'));
+
+        if ($raw === '-1' || $raw === '') {
+            return -1;
+        }
+
+        $number = (int) $raw;
+
+        return match (strtolower(substr($raw, -1))) {
+            'g' => $number * 1073741824,
+            'm' => $number * 1048576,
+            'k' => $number * 1024,
+            default => $number,
+        };
     }
 
     /** Exporta la ficha de un estudiante, sin los campos sensibles (RF-39, RNF-05). */
