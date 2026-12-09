@@ -204,12 +204,14 @@ class ProgramMetrics
         // Una fila por año de ingreso: la cohorte «2021-2» y la «2021-1» comparten fila.
         $students = $students->each(fn ($row) => $row->year = substr((string) $row->cohorte, 0, 4));
         $previous = $term ? AcademicRecord::previousFor($students->pluck('student_id')->all(), $term) : collect();
+        ['periods' => $periods, 'series' => $series] = $this->replaySeries($students->pluck('student_id')->all(), $term);
 
         $rows = $students->groupBy('year')->map(fn ($group, $year) => [
             'label' => (string) $year,
             'expected' => $this->expectedProgress($term, $year.'-1.5'),
-            'dots' => $group->map(function ($row) use ($openAlerts, $inPractice, $inThesis, $term, $tutored, $lastTutorship, $staleDays, $previous) {
-                $pct = (int) max(0, min(100, round((float) $row->porcentaje_avance)));
+            'expectedAt' => array_map(fn (string $code) => $this->expectedAt($code, $year.'-1.5'), $periods),
+            'dots' => $group->map(function ($row) use ($openAlerts, $inPractice, $inThesis, $term, $tutored, $lastTutorship, $staleDays, $previous, $series, $periods) {
+                $pct = self::percent($row->porcentaje_avance);
                 $alerts = $openAlerts->get($row->student_id, collect());
                 $alert = $alerts->isNotEmpty();
                 $name = $row->name ?? $row->codigo;
@@ -248,7 +250,9 @@ class ProgramMetrics
                     'alertNote' => $alerts->first()?->detalle,
                     'expected' => $expected,
                     'behind' => $behind,
-                    'prevPct' => $before ? (int) max(0, min(100, round((float) $before->porcentaje_avance))) : null,
+                    'prevPct' => $before ? self::percent($before->porcentaje_avance) : null,
+                    // Su avance en cada periodo (el último valor conocido; null = aún sin registro). Siempre termina en el avance de hoy.
+                    'hist' => $periods ? [...array_slice($series->get($row->student_id) ?? array_fill(0, count($periods), null), 0, -1), $pct] : null,
                     'lastTutorship' => $last ? Labels::date(Carbon::parse($last)) : null,
                     'tags' => $tags,
                     'url' => route('students.show', $row->student_id),
@@ -274,7 +278,62 @@ class ProgramMetrics
             ->merge(collect(self::MAP_KINDS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'count' => (int) $counts->get($key, 0)])->filter(fn ($f) => $f['count'] > 0)->values())
             ->all();
 
-        return ['rows' => $rows, 'reading' => $reading, 'filters' => $filters, 'total' => $students->count()];
+        return ['rows' => $rows, 'reading' => $reading, 'filters' => $filters, 'total' => $students->count(), 'periods' => $periods];
+    }
+
+    /** Avance como entero de 0 a 100: lo que se dibuja en el mapa. */
+    private static function percent(mixed $value): int
+    {
+        return (int) max(0, min(100, round((float) $value)));
+    }
+
+    /**
+     * Para «reproducir» el mapa en el tiempo: los periodos con registros de ESTOS estudiantes (hasta el actual, del más antiguo al más reciente) y,
+     * por estudiante, su avance en cada uno. Quien no tiene registro en un periodo conserva el último que se le conoce; antes de su primer registro
+     * no hay valor (null: todavía no aparece). Solo se consultan los estudiantes que el mapa ya trae: un profesor no recibe el avance de nadie más.
+     * Con menos de dos periodos no hay nada que reproducir y todo viene vacío.
+     *
+     * @param  list<int>  $ids
+     * @return array{periods: list<string>, series: Collection<int, list<int|null>>}
+     */
+    private function replaySeries(array $ids, ?AcademicTerm $term): array
+    {
+        $none = ['periods' => [], 'series' => collect()];
+
+        if (! $term || $ids === []) {
+            return $none;
+        }
+
+        $records = AcademicRecord::query()
+            ->join('academic_terms', 'academic_terms.id', '=', 'academic_records.term_id')
+            ->whereIn('academic_records.student_id', $ids)
+            ->whereNotNull('academic_records.porcentaje_avance')
+            ->where('academic_terms.fecha_inicio', '<=', $term->fecha_inicio)
+            ->orderBy('academic_terms.fecha_inicio')
+            ->orderBy('academic_records.id')
+            ->get(['academic_records.student_id', 'academic_terms.codigo', 'academic_records.porcentaje_avance']);
+
+        $periods = $records->pluck('codigo')->unique()->values()->all();
+
+        if (count($periods) < 2 || end($periods) !== $term->codigo) {
+            return $none;
+        }
+
+        $index = array_flip($periods);
+        $series = $records->groupBy('student_id')->map(function ($list) use ($periods, $index) {
+            $byPeriod = $list->mapWithKeys(fn ($record) => [$index[$record->codigo] => self::percent($record->porcentaje_avance)]);
+            $known = null;
+            $line = [];
+
+            foreach (array_keys($periods) as $i) {
+                $known = $byPeriod->get($i, $known);
+                $line[] = $known;
+            }
+
+            return $line;
+        });
+
+        return ['periods' => $periods, 'series' => $series];
     }
 
     /**
@@ -284,7 +343,13 @@ class ProgramMetrics
      */
     private function expectedProgress(?AcademicTerm $term, string $cohort): int
     {
-        if (! $term || ! preg_match('/^(\d{4})-(\d(?:\.\d)?)$/', $cohort, $in) || ! preg_match('/^(\d{4})-(\d)$/', (string) $term->codigo, $now)) {
+        return $term ? $this->expectedAt((string) $term->codigo, $cohort) : 0;
+    }
+
+    /** Lo mismo que {@see expectedProgress()}, pero medido en un periodo cualquiera («2024-1»), no solo el vigente. */
+    private function expectedAt(string $termCode, string $cohort): int
+    {
+        if (! preg_match('/^(\d{4})-(\d(?:\.\d)?)$/', $cohort, $in) || ! preg_match('/^(\d{4})-(\d)$/', $termCode, $now)) {
             return 0;
         }
 

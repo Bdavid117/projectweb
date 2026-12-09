@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Role;
 use App\Models\AcademicRecord;
+use App\Models\AcademicTerm;
 use App\Models\Alert;
 use App\Models\Student;
 use App\Models\TutorAssignment;
@@ -219,6 +220,79 @@ class ProgramMetricsTest extends TestCase
         $this->assertNotNull($coordination);
     }
 
+    public function test_every_map_dot_carries_its_progress_in_each_period_and_always_ends_in_today(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $laura = Student::where('codigo', '2021045')->first();
+        // Laura solo tenía el periodo de hoy: con un registro intermedio se ve cómo conserva su último valor conocido.
+        AcademicRecord::create(['student_id' => $laura->id, 'term_id' => AcademicTerm::where('codigo', '2022-1')->value('id'), 'papa' => '3.50', 'porcentaje_avance' => 20]);
+
+        $map = (new ProgramMetrics)->panel()['cohortMap'];
+        $periods = $map['periods'];
+        $dots = collect($map['rows'])->pluck('dots')->flatten(1)->keyBy('code');
+
+        $this->assertGreaterThan(1, count($periods));
+        $this->assertSame(collect($periods)->sort()->values()->all(), $periods, 'Del más antiguo al más reciente.');
+        $this->assertSame('2026-2', end($periods), 'Termina en el periodo de hoy.');
+        foreach ($dots as $dot) {
+            $this->assertCount(count($periods), $dot['hist']);
+            $this->assertSame($dot['pct'], end($dot['hist']), 'El último valor de la serie ES el avance de hoy: al terminar el recorrido el mapa queda como lo pintó el servidor.');
+        }
+
+        $at = fn (string $code) => array_search($code, $periods, true);
+        $lauraSeries = $dots['2021045']['hist'];
+        $this->assertSame([null, null], [$lauraSeries[0], $lauraSeries[$at('2022-1') - 1]], 'Antes de su primer registro no hay valor.');
+        $this->assertSame(20, $lauraSeries[$at('2022-1')]);
+        $this->assertSame(20, $lauraSeries[$at('2022-1') + 1], 'Sin registro en un periodo, conserva el último que se le conoce.');
+        $this->assertSame(55, end($lauraSeries));
+
+        // Quien tiene registros en varios periodos los trae tal cual.
+        $juan = Student::where('codigo', '2020123')->first();
+        foreach (AcademicRecord::where('student_id', $juan->id)->with('term')->get() as $record) {
+            $this->assertSame((int) round((float) $record->porcentaje_avance), $dots['2020123']['hist'][$at($record->term->codigo)]);
+        }
+    }
+
+    public function test_the_expected_line_of_each_row_is_given_for_every_period(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $map = (new ProgramMetrics)->panel()['cohortMap'];
+        $periods = $map['periods'];
+        $row2020 = collect($map['rows'])->firstWhere('label', '2020');
+
+        $this->assertCount(count($periods), $row2020['expectedAt']);
+        $this->assertSame($row2020['expected'], end($row2020['expectedAt']), 'En el periodo de hoy coincide con la línea que ya pintaba el servidor.');
+        $this->assertSame(0, $row2020['expectedAt'][array_search('2020-1', $periods, true)], 'La cohorte 2020 todavía no avanza en su primer periodo.');
+        $this->assertSame(35, $row2020['expectedAt'][array_search('2022-1', $periods, true)], '3,5 de 10 semestres.');
+    }
+
+    public function test_the_period_history_only_covers_the_students_the_viewer_can_see(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $tutor = $this->signInSeededTutor();
+        $mine = TutorAssignment::studentIdsOf($tutor);
+        $stranger = Student::whereNotIn('id', $mine)->firstOrFail();
+        AcademicRecord::create(['student_id' => $stranger->id, 'term_id' => AcademicTerm::where('codigo', '2024-2')->value('id'), 'papa' => '3.50', 'porcentaje_avance' => 33]);
+
+        $theirs = (new ProgramMetrics)->panel($tutor)['cohortMap'];
+        $all = (new ProgramMetrics)->panel()['cohortMap'];
+
+        $this->assertContains('2024-2', $all['periods']);
+        $this->assertNotContains('2024-2', $theirs['periods'], 'Un periodo que solo tiene un estudiante ajeno no aparece.');
+        $this->assertEqualsCanonicalizing($mine, collect($theirs['rows'])->pluck('dots')->flatten(1)->pluck('id')->all());
+    }
+
+    public function test_with_a_single_period_there_is_nothing_to_replay(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        AcademicRecord::whereHas('term', fn ($q) => $q->where('codigo', '!=', '2026-2'))->delete();
+
+        $map = (new ProgramMetrics)->panel()['cohortMap'];
+
+        $this->assertSame([], $map['periods']);
+        $this->assertNull(collect($map['rows'])->pluck('dots')->flatten(1)->first()['hist']);
+    }
+
     public function test_a_professor_only_gets_dots_and_counts_for_their_own_tutees(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -314,7 +388,7 @@ class ProgramMetricsTest extends TestCase
         $this->assertNull($panel['headline']['papaDelta']);
         $this->assertSame(0, $panel['headline']['open']);
         $this->assertSame([], $panel['attentionRows']);
-        $this->assertSame(['rows' => [], 'reading' => null, 'filters' => [], 'total' => 0], $panel['cohortMap']);
+        $this->assertSame(['rows' => [], 'reading' => null, 'filters' => [], 'total' => 0, 'periods' => []], $panel['cohortMap']);
         $this->assertSame([], $panel['recentActivity']);
 
         $data = $metrics->indicators();

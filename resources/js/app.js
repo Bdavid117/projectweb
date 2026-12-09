@@ -74,6 +74,10 @@ Alpine.data('cohortMap', (config) => {
     let drag = null;
     let pinch = null;
     let boxDrag = null;
+    let replayTimer = null; // el reloj que pasa de un periodo al siguiente al reproducir
+    let replayDone = null; // quita data-replay cuando termina de deslizarse de vuelta a hoy
+    let printHandler = null;
+    let bars = []; // las marcas de avance esperado de cada fila, con su valor de hoy y el de cada periodo
     let items = []; // un registro por estudiante, leído una vez del DOM (los puntos traen sus datos en data-*)
     let found = null; // el estudiante ubicado con la búsqueda: nunca se esconde dentro de una burbuja
     let grouped = new Set(); // puntos escondidos por una burbuja
@@ -82,6 +86,7 @@ Alpine.data('cohortMap', (config) => {
     const CELL = 36; // lado, en píxeles de pantalla, de la rejilla que agrupa los puntos (algo más que una burbuja de 32 px: casi no se solapan)
     const DENSE = 60; // desde aquí los puntos dejan de recorrerse con Tab y se remite a la tabla
     const TABLE_MAX = 100;
+    const STEP_MS = 900; // lo que se detiene el recorrido en cada periodo (se acorta si hay muchos); el deslizamiento dura 700 ms (CSS)
 
     // «Andrés» y «andres» son lo mismo para quien busca.
     const fold = (value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -114,6 +119,9 @@ Alpine.data('cohortMap', (config) => {
         H: 0,
         view: 'mapa',
         trails: false,
+        periods: config.periods || [], // los periodos con datos, del más antiguo al de hoy; el recorrido los muestra uno a uno
+        stage: Math.max(0, (config.periods || []).length - 1), // el periodo que se ve; el último es hoy, que es lo que pintó el servidor
+        playing: false,
         selecting: false,
         box: null,
         selected: [],
@@ -141,6 +149,10 @@ Alpine.data('cohortMap', (config) => {
             this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             this.readItems();
             this.loadViews();
+            // Imprimir (o guardar como PDF) muestra el mapa de hoy, no un periodo a medio recorrer.
+            printHandler = () => this.calm(true);
+            window.addEventListener('beforeprint', printHandler);
+            this.$watch('view', () => { if (this.view !== 'mapa') this.calm(true); });
 
             // La rueda solo acerca con Ctrl/⌘ (un pellizco en el trackpad también la trae): sin ellas la página sigue desplazándose.
             vp.addEventListener('wheel', (e) => {
@@ -158,6 +170,7 @@ Alpine.data('cohortMap', (config) => {
                 const r = this.$refs.plot.getBoundingClientRect();
                 const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
                 if (pointers.size === 1 && inside && (this.selecting || e.shiftKey)) {
+                    this.calm(true);
                     boxDrag = { x: e.clientX - r.left, y: e.clientY - r.top, moved: false };
                     drag = null;
                     return;
@@ -241,10 +254,17 @@ Alpine.data('cohortMap', (config) => {
                     papa: d.papa, papaNum: Number.isNaN(papaNum) ? -1 : papaNum, papaLow: d.papaLow === '1',
                     state: d.state, alerts: Number(d.alerts || 0), note: d.note, last: d.last || '', lastKey: dateKey(d.last),
                     tags: (d.tags || '').split(' ').filter(Boolean), row: Number(d.row), shift: Number(d.shift), on: true,
+                    // Su avance en cada periodo (null: todavía sin registro). Solo se usa para el recorrido; lo que dibuja el mapa sigue siendo pct.
+                    hist: (d.hist || '').split(',').map((v) => (v === '' ? null : Number(v))),
                 };
+                if (item.hist.length !== this.periods.length) item.hist = [];
+                item.first = item.hist.find((v) => v !== null) ?? item.pct;
                 item.haystack = fold(`${item.name} ${item.code} ${item.cohort}`);
                 return item;
             });
+            bars = [...this.$root.querySelectorAll('[data-e-by]')].map((el) => ({
+                el, now: el.style.getPropertyValue('--e').trim(), by: el.dataset.eBy.split(',').map(Number),
+            }));
         },
 
         // Al volver de una ficha con «Atrás» o con el enlace del panel, el mapa vuelve a donde se dejó (solo durante esta visita).
@@ -339,6 +359,7 @@ Alpine.data('cohortMap', (config) => {
         // Acerca la vista a los estudiantes dados (por omisión, los que el filtro deja visibles).
         fit(list = items.filter((item) => item.on)) {
             if (!list.length) return;
+            this.calm(true);
             const rowH = this.H / config.rows;
             const spots = list.map((item) => this.spot(item));
             const xs = spots.map((s) => s.x);
@@ -396,6 +417,7 @@ Alpine.data('cohortMap', (config) => {
 
         // Los estudiantes que no cumplen el filtro se atenúan (siguen dando contexto) y salen del orden de tabulación.
         apply() {
+            this.calm(true);
             let count = 0;
             for (const item of items) {
                 item.on = this.tipos.every((t) => item.tags.includes(t));
@@ -456,6 +478,7 @@ Alpine.data('cohortMap', (config) => {
         async locate(result) {
             const item = items.find((i) => i.id === result.id);
             if (!item) return;
+            this.calm(true);
             this.query = item.name;
             this.open = false;
             this.unfind();
@@ -483,8 +506,99 @@ Alpine.data('cohortMap', (config) => {
                 : 'Ningún estudiante visible tiene un periodo anterior con el cual compararse.';
         },
 
+        // ---------- Recorrido por los periodos ----------
+        // Solo mueve --px y --e (el CSS las desliza con una transición) y esconde a quien aún no tenía registro. NO toca item.pct, data-pct ni las
+        // etiquetas: la tabla, el CSV, la búsqueda, el resumen y las burbujas siguen viendo el avance de hoy. Al llegar al último periodo (hoy) o al
+        // interrumpirse se restaura lo que pintó el servidor: el último valor de cada serie ES su avance de hoy.
+        last() {
+            return this.periods.length - 1;
+        },
+
+        stageText() {
+            return this.periods.length ? `${this.periods[this.stage]}${this.stage === this.last() ? ', hoy' : ''}` : '';
+        },
+
+        // La frase del periodo: se calcula con los estudiantes que el filtro deja ver y con la misma regla de cima del servidor (≥ 100 % y antes por debajo).
+        stageLine() {
+            const at = this.stage;
+            const here = items.filter((i) => i.on && i.hist[at] != null);
+            if (!here.length) return 'Ningún estudiante visible tenía registro todavía';
+            const mean = Math.round(here.reduce((sum, i) => sum + i.hist[at], 0) / here.length);
+            const peaked = here.filter((i) => i.hist[at] >= 100 && at > 0 && i.hist[at - 1] != null && i.hist[at - 1] < 100).length;
+            return `${mean} % de avance medio entre ${here.length} ${here.length === 1 ? 'estudiante' : 'estudiantes'}`
+                + (peaked ? ` · ${peaked} ${peaked === 1 ? 'llegó' : 'llegaron'} a la cima` : '')
+                + '. Las alertas y tutorías son de hoy y no se muestran';
+        },
+
+        showStage(index, instant = false) {
+            const last = this.last();
+            const at = this.clamp(index, 0, last);
+            clearTimeout(replayDone);
+            this.stage = at;
+            this.hide();
+            if (at < last) this.$root.setAttribute('data-replay', '');
+            for (const item of items) {
+                if (!item.hist.length) continue;
+                const value = at === last ? item.pct : item.hist[at];
+                // Sin registro todavía: se desvanece donde aparecerá (no cruza el mapa para llegar).
+                const where = value ?? item.first;
+                item.el.toggleAttribute('data-away', value === null);
+                item.el.style.setProperty('--px', where);
+                item.el.style.setProperty('--edge', where >= 100 ? 1 : (where <= 0 ? -1 : 0));
+            }
+            for (const bar of bars) bar.el.style.setProperty('--e', at === last ? bar.now : bar.by[at]);
+            if (at === last) {
+                const done = () => this.$root.removeAttribute('data-replay');
+                if (instant) done(); else replayDone = setTimeout(done, 750);
+            }
+            this.regroup();
+        },
+
+        scrub(index) {
+            this.pause();
+            this.showStage(index);
+        },
+
+        pause() {
+            clearInterval(replayTimer);
+            replayTimer = null;
+            this.playing = false;
+        },
+
+        togglePlay() {
+            if (this.playing) {
+                this.pause();
+                this.note = `Recorrido en pausa en ${this.stageText()}.`;
+                return;
+            }
+            if (this.stage >= this.last()) this.showStage(0);
+            this.playing = true;
+            this.note = 'Reproduciendo el avance del programa, periodo por periodo.';
+            replayTimer = setInterval(() => {
+                this.showStage(this.stage + 1);
+                if (this.stage >= this.last()) {
+                    this.pause();
+                    this.note = `El recorrido terminó: el mapa muestra hoy, ${this.periods[this.last()]}.`;
+                }
+            }, Math.max(450, Math.min(STEP_MS, 12000 / this.periods.length)));
+        },
+
+        // Deja el mapa como lo pintó el servidor: algo (un filtro, la búsqueda, la selección, imprimir…) se apoya en el avance de hoy.
+        calm(instant = false) {
+            if (!this.periods.length) return;
+            this.pause();
+            if (this.stage < this.last()) this.showStage(this.last(), instant);
+        },
+
+        destroy() {
+            this.pause();
+            clearTimeout(replayDone);
+            if (printHandler) window.removeEventListener('beforeprint', printHandler);
+        },
+
         // ---------- Selección con recuadro ----------
         toggleSelecting() {
+            this.calm(true);
             this.selecting = !this.selecting;
             this.$refs.viewport.toggleAttribute('data-selecting', this.selecting);
             this.note = this.selecting ? 'Selección con recuadro activada: arrastre sobre el mapa.' : 'Selección con recuadro desactivada.';
@@ -574,7 +688,8 @@ Alpine.data('cohortMap', (config) => {
         // Agrupa en una rejilla del PLANO (la celda se encoge al acercar), así arrastrar el mapa no regrupa ni parpadea: solo el zoom lo hace.
         regroup() {
             const next = new Map();
-            const crowded = this.W > 0 && this.shown > config.clusterOver && this.k < this.max - 0.001;
+            // Mientras se ve otro periodo no hay burbujas: se agrupan por el avance de hoy y los puntos están en otra parte.
+            const crowded = this.W > 0 && this.shown > config.clusterOver && this.k < this.max - 0.001 && this.stage >= this.last();
             if (crowded) {
                 const size = CELL / this.k;
                 const ids = new Set(this.selected);
@@ -729,7 +844,8 @@ Alpine.data('cohortMap', (config) => {
         // ---------- Tarjeta de cada punto ----------
         show(dot) {
             clearTimeout(hideTimer);
-            if (dot.hasAttribute('data-dim')) return;
+            // La tarjeta habla de hoy: mientras se ve otro periodo no se abre (diría un avance distinto del que se dibuja).
+            if (dot.hasAttribute('data-dim') || this.stage < this.last()) return;
             active = dot;
             const d = dot.dataset;
             this.tip = {

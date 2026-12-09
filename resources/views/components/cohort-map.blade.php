@@ -1,4 +1,4 @@
-@props(['rows', 'reading' => null, 'filters' => [], 'total' => null, 'initial' => 'todos'])
+@props(['rows', 'reading' => null, 'filters' => [], 'total' => null, 'initial' => 'todos', 'periods' => []])
 
 {{-- Mapa de avance, interactivo: una fila por año de ingreso y un punto por estudiante a la altura (horizontal) de su avance del plan.
      Cada punto es un enlace a la ficha y abre una tarjeta con sus datos. Se filtra por tipos combinables, se ubica a alguien por nombre o
@@ -6,7 +6,9 @@
      puede verse como tabla ordenable. Pulsar el año de una fila resume esa cohorte.
      Zoom y desplazamiento son tres variables CSS del marco (--k, --tx, --ty): cada punto, marca y burbuja se coloca con ellas. La posición
      de cada elemento es un dato por fila, por eso `style` solo lleva variables (--px, --r, --j, --e, --lo, --span). Sin JavaScript el mapa
-     queda como una vista fija y los puntos siguen siendo enlaces. --}}
+     queda como una vista fija y los puntos siguen siendo enlaces.
+     «Recorrido por los periodos»: con dos o más periodos con datos, un deslizador (y un botón de reproducir) muestra dónde estaba cada estudiante
+     en cada periodo. Solo mueve --px y --e; el avance de hoy (data-pct) y las marcas siguen siendo lo que pintó el servidor. --}}
 @php
     $keys = collect($filters)->pluck('key')->all();
     $active = $initial === 'todos' ? [] : array_values(array_intersect(explode(',', $initial), $keys));
@@ -27,7 +29,7 @@
     $toolIcon = $tool.' max-sm:w-11 max-sm:justify-center max-sm:px-0';
 @endphp
 <figure {{ $attributes->merge(['class' => 'cohort-map flex flex-col gap-3']) }} data-filter="{{ $active ? implode(',', $active) : 'todos' }}"
-    x-data="cohortMap(@js(['tipos' => $active, 'shown' => $shown, 'total' => $total, 'rows' => $rowCount, 'labels' => collect($rows)->pluck('label')->all(), 'kinds' => $kinds, 'clusterOver' => 150]))">
+    x-data="cohortMap(@js(['tipos' => $active, 'shown' => $shown, 'total' => $total, 'rows' => $rowCount, 'labels' => collect($rows)->pluck('label')->all(), 'kinds' => $kinds, 'clusterOver' => 150, 'periods' => array_values($periods)]))">
     <a href="#fin-del-mapa" class="sr-only focus:not-sr-only focus:w-fit focus:rounded-[var(--radius-md)] focus:bg-[var(--trz-superficie)] focus:px-3 focus:py-2 focus:font-semibold focus:text-[var(--trz-hilo-texto)]">Saltar el mapa</a>
 
     @if(count($filters) > 1)
@@ -40,7 +42,7 @@
                     :class="{ '{{ $chipOn }}': isOn('{{ $filter['key'] }}'), '{{ $chipOff }}': !isOn('{{ $filter['key'] }}') }"
                     class="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] px-4 text-[15px] font-semibold sm:min-h-10 {{ $on ? $chipOn : $chipOff }}">
                     {{ $filter['label'] }}
-                    <span class="text-sm font-medium tabular-nums opacity-80">{{ $filter['count'] }}</span>
+                    <span class="text-sm font-medium tabular-nums">{{ $filter['count'] }}</span>
                 </button>
             @endforeach
         </div>
@@ -118,6 +120,23 @@
 
     <p class="sr-only" role="status" aria-live="polite" x-text="note"></p>
 
+    @if(count($periods) >= 2)
+        {{-- Recorrido por los periodos. Con «reducir movimiento» no hay reproducción automática: queda el deslizador, que avanza de a un periodo.
+             La frase del periodo ocupa siempre su sitio (dos líneas desde sm, tres en teléfono): si apareciera al reproducir empujaría el mapa hacia abajo. --}}
+        <div x-show="view === 'mapa'" x-cloak role="group" aria-label="Recorrido por los periodos" class="flex flex-col gap-1">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <button type="button" x-show="!reduced" @click="togglePlay()" :aria-pressed="playing ? 'true' : 'false'" aria-pressed="false" title="Reproducir cómo avanzó el programa, periodo por periodo"
+                    :class="playing ? '{{ $toolOn }}' : '{{ $toolIdle }}'" class="{{ $tool }} sm:w-60 sm:justify-center"><x-ui-icon name="history" class="h-[18px] w-[18px]" /><span x-text="playing ? 'Pausar' : (stage < last() ? 'Seguir' : 'Reproducir los periodos')">Reproducir los periodos</span></button>
+                <label class="flex min-h-11 min-w-[200px] flex-1 items-center gap-3 sm:max-w-md">
+                    <span class="sr-only">Periodo que se muestra en el mapa</span>
+                    <input type="range" min="0" max="{{ count($periods) - 1 }}" step="1" value="{{ count($periods) - 1 }}" :value="stage" @input="scrub(Number($event.target.value))" style="--fill: 100%" :style="`--fill: ${last() ? (stage / last()) * 100 : 100}%`"
+                        :aria-valuetext="stageText()" aria-valuetext="{{ end($periods) }}, hoy" class="cohort-range h-11 w-full min-w-0 flex-1 cursor-pointer" />
+                </label>
+            </div>
+            <p class="min-h-[3.75rem] min-w-0 text-sm text-[var(--trz-texto-2)] [overflow-wrap:anywhere] sm:min-h-10"><span class="font-semibold tabular-nums text-[var(--trz-tinta)]" x-text="stageText()">{{ end($periods) }}, hoy</span><span x-text="stage < last() ? ' · ' + stageLine() : (reduced ? ' · Mueva el deslizador para ver cómo avanzó cada cohorte.' : ' · Pulse «Reproducir los periodos» o mueva el deslizador para ver cómo avanzó cada cohorte.')"></span></p>
+        </div>
+    @endif
+
 
 
     <div x-ref="wrap" x-show="view === 'mapa'" class="relative">
@@ -132,7 +151,7 @@
 
             <div x-ref="plot" class="cohort-plot relative min-w-0 flex-1 overflow-hidden">
                 @foreach($rows as $r => $row)
-                    <span class="cohort-expected" style="--e: {{ $row['expected'] ?? 0 }}; --r: {{ $r }}" aria-hidden="true" title="Avance esperado de la cohorte {{ $row['label'] }}: {{ $row['expected'] ?? 0 }} %"></span>
+                    <span class="cohort-expected" @if(! empty($row['expectedAt'])) data-e-by="{{ implode(',', $row['expectedAt']) }}" @endif style="--e: {{ $row['expected'] ?? 0 }}; --r: {{ $r }}" aria-hidden="true" title="Avance esperado de la cohorte {{ $row['label'] }}: {{ $row['expected'] ?? 0 }} %"></span>
                 @endforeach
                 @foreach($allDots as $dot)
                     @php
@@ -149,9 +168,9 @@
                         data-pct="{{ $dot['pct'] }}" data-papa="{{ $dot['papa'] ?? '' }}" data-papa-low="{{ ($dot['papaLow'] ?? false) ? '1' : '0' }}" data-state="{{ $dot['stateLabel'] ?? '' }}"
                         data-alerts="{{ $dot['alerts'] ?? ($dot['alert'] ? 1 : 0) }}" data-note="{{ $dot['alertNote'] ?? '' }}" data-tags="{{ implode(' ', $dot['tags'] ?? []) }}"
                         data-expected="{{ $dot['expected'] ?? 0 }}" @if($prev !== null) data-prev="{{ $prev }}" @endif @if(! empty($dot['lastTutorship'])) data-last="{{ $dot['lastTutorship'] }}" @endif
-                        data-row="{{ $dot['row'] }}" data-shift="{{ $dot['shift'] }}"
+                        @if(! empty($dot['hist'])) data-hist="{{ implode(',', array_map(fn ($v) => $v ?? '', $dot['hist'])) }}" @endif data-row="{{ $dot['row'] }}" data-shift="{{ $dot['shift'] }}"
                         aria-label="{{ $dot['label'] }}{{ $tag === 'a' ? '. Abrir la ficha' : '' }}"
-                        style="--px: {{ $dot['pct'] }}; --r: {{ $dot['row'] }}; --j: {{ $dot['shift'] }}"></{{ $tag }}>
+                        style="--px: {{ $dot['pct'] }}; --edge: {{ $dot['pct'] >= 100 ? 1 : ($dot['pct'] <= 0 ? -1 : 0) }}; --r: {{ $dot['row'] }}; --j: {{ $dot['shift'] }}"></{{ $tag }}>
                 @endforeach
 
                 <template x-for="c in clusters" :key="c.key">
