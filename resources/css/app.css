@@ -279,6 +279,20 @@
   background: var(--trz-superficie);
 }
 
+/* Un punto en el 100 % cae justo en el borde derecho del mapa y el marco lo cortaba por la mitad: se corre unos píxeles hacia adentro
+   (el desplazamiento no cambia con el zoom, así que sigue dentro del marco al acercar). */
+.cohort-dot[data-pct="100"] { margin-left: -18px; }
+
+/* Llegó a la cima este periodo: un punto lleno con un aro oscuro por fuera y uno claro por dentro (una diana: la meta alcanzada). Ni rombo ni
+   ámbar (son de las experiencias) ni aro rojo (es la alerta). Ocupa lo mismo que los demás: el aro va en el propio punto. */
+.cohort-dot[data-summit]::before {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--trz-tinta);
+  background: var(--trz-hilo);
+  box-shadow: inset 0 0 0 2px var(--trz-superficie);
+}
+
 /* Quien se ubicó con la búsqueda y quienes entraron en el recuadro. */
 .cohort-dot[data-found] { z-index: 6; }
 .cohort-dot[data-found]::before { transform: scale(1.7); box-shadow: 0 0 0 3px var(--trz-superficie), 0 0 0 6px var(--trz-tinta); }
@@ -407,6 +421,158 @@
 @media (prefers-reduced-motion: reduce) {
   .trace-path { stroke-dashoffset: 0; animation: none; }
   .trace-node, .trace-label { opacity: 1; animation: none; }
+}
+
+/* ---------- La montaña del recorrido (x-mountain) ----------
+   El servidor dibuja el estado final y el script (Alpine.data('mountain')) lo recorre animado. Mientras el script prepara el punto de
+   partida, lo que él va a mover queda oculto para que no se vea un destello del estado final; si el script no llega a correr, un
+   respaldo lo muestra a los 2 s. Sin soporte de `scripting`, simplemente se ve el estado final. */
+@keyframes mtn-failsafe {
+  to { opacity: 1; }
+}
+@media (scripting: enabled) {
+  .mtn[data-intro]:not([data-ready]) .mtn-live {
+    opacity: 0;
+    animation: mtn-failsafe 0s 2s forwards;
+  }
+}
+.mtn-live { transition: opacity 0.3s ease-out; }
+
+/* Piernas: parado, ligeramente abiertas; caminando (el script marca data-walking), un paso alterno en torno a la cadera. La cadencia (--step)
+   y la zancada (--swing) dependen del ritmo del periodo (data-pace), de modo que un avance a pulso se ve distinto de uno a buen ritmo. */
+.mtn-leg { transform-box: fill-box; transform-origin: 50% 0; }
+.mtn-leg-a { transform: rotate(-9deg); }
+.mtn-leg-b { transform: rotate(9deg); }
+[data-walking] .mtn-leg-a { animation: mtn-step var(--step, 0.46s) ease-in-out infinite alternate; }
+[data-walking] .mtn-leg-b { animation: mtn-step var(--step, 0.46s) ease-in-out infinite alternate-reverse; }
+@keyframes mtn-step {
+  from { transform: rotate(calc(var(--swing, 26deg) * -1)); }
+  to { transform: rotate(var(--swing, 26deg)); }
+}
+[data-pace="slow"] { --step: 0.9s; --swing: 14deg; }
+[data-pace="travel"] { --step: 0.5s; --swing: 24deg; }
+[data-pace="fast"] { --step: 0.3s; --swing: 34deg; }
+[data-pace="leap"] { --step: 0.2s; --swing: 46deg; }
+[data-pace="setback"] { --step: 0.34s; --swing: 30deg; }
+
+/* Postura: inclinado hacia donde va. A pulso, encorvado por el esfuerzo; a buen ritmo, firme; en un gran salto, lanzado. */
+.mtn-lean { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 0.25s ease-out; }
+[data-pace="slow"] .mtn-lean { transform: rotate(15deg); }
+[data-pace="steady"] .mtn-lean, [data-pace="travel"] .mtn-lean { transform: rotate(4deg); }
+[data-pace="fast"] .mtn-lean { transform: rotate(9deg); }
+[data-pace="leap"] .mtn-lean { transform: rotate(17deg); }
+[data-pace="rest"] .mtn-lean { animation: mtn-breathe 1.7s ease-in-out infinite; }
+[data-pace="setback"]:not([data-walking]) .mtn-lean { animation: mtn-stumble 0.55s ease-in-out 2; }
+@keyframes mtn-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.965); }
+}
+@keyframes mtn-stumble {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-11deg); }
+  70% { transform: rotate(7deg); }
+}
+
+/* Aliento: cuando cuesta (a pulso) o se descansa, salen bocanadas de la cabeza. */
+.mtn-puff { opacity: 0; transform-box: fill-box; transform-origin: center; }
+[data-pace="slow"] .mtn-puff, [data-pace="rest"] .mtn-puff { animation: mtn-puff 1.3s ease-out infinite; }
+[data-pace="slow"] .mtn-puff-b, [data-pace="rest"] .mtn-puff-b { animation-delay: 0.55s; }
+@keyframes mtn-puff {
+  from { opacity: 0.9; transform: translate(0, 0) scale(0.8); }
+  to { opacity: 0; transform: translate(7px, -6px) scale(1.9); }
+}
+
+/* Líneas de velocidad: solo cuando corre. */
+.mtn-speed { opacity: 0; }
+[data-pace="fast"][data-walking] .mtn-speed, [data-pace="leap"][data-walking] .mtn-speed { animation: mtn-speed 0.22s linear infinite; }
+@keyframes mtn-speed {
+  from { opacity: 0.85; transform: translateX(3px); }
+  to { opacity: 0.15; transform: translateX(-5px); }
+}
+
+/* Destello al llegar de un gran salto: dos anillos que se abren y se apagan. */
+.mtn-burst { opacity: 0; transform-box: fill-box; transform-origin: center; }
+[data-mtn-burst][data-on] .mtn-burst { animation: mtn-burst 0.9s ease-out forwards; }
+[data-mtn-burst][data-on] .mtn-burst-b { animation-delay: 0.12s; }
+@keyframes mtn-burst {
+  from { opacity: 1; transform: scale(0.3); }
+  to { opacity: 0; transform: scale(2.6); }
+}
+
+/* La bandera de la cima ondea y la niebla se mece apenas: movimiento de fondo, lento y sin importancia. */
+.mtn-flag { transform-box: fill-box; transform-origin: 0 50%; animation: mtn-wave 2.6s ease-in-out infinite alternate; }
+@keyframes mtn-wave {
+  from { transform: skewY(-7deg) scaleX(1); }
+  to { transform: skewY(6deg) scaleX(0.9); }
+}
+.mtn-drift { animation: mtn-drift 15s ease-in-out infinite alternate; }
+.mtn-drift-b { animation-duration: 21s; animation-direction: alternate-reverse; }
+@keyframes mtn-drift {
+  from { transform: translateX(-12px); }
+  to { transform: translateX(12px); }
+}
+/* En la cima: la figura de frente, con el diploma en una mano y el gorro en la otra. El servidor la pinta así (data-pose="cheer"); el script
+   la celebra al llegar (data-celebrate en el contenedor): un salto, el gorro lanzado al aire y confeti con las tres formas de las corrientes.
+   El gorro termina exactamente donde empezó (cada animación acaba en la identidad), así que al quitar data-celebrate no hay salto. */
+.mtn-halo { opacity: 0; transition: opacity 0.7s ease-out; }
+.mtn:has([data-pose="cheer"]) .mtn-halo { opacity: 1; animation: mtn-glow 3.2s ease-in-out infinite alternate; }
+@keyframes mtn-glow {
+  from { fill-opacity: 0.65; }
+  to { fill-opacity: 1; }
+}
+/* Campamentos (práctica y trabajo de grado): el que sigue en curso respira con un resplandor suave; el concluido no lo lleva. Solo se anima la
+   opacidad del relleno, así que no choca con ningún `transform`. */
+.mtn-camp-glow { animation: mtn-camp 2.8s ease-in-out infinite alternate; }
+@keyframes mtn-camp {
+  from { fill-opacity: 0.2; }
+  to { fill-opacity: 0.5; }
+}
+.mtn-cheerfig { display: none; }
+[data-pose="cheer"] .mtn-lean { display: none; }
+[data-pose="cheer"] .mtn-cheerfig { display: inline; }
+.mtn[data-celebrate] .mtn-cheerfig { animation: mtn-hop 0.62s ease-out 3; }
+@keyframes mtn-hop {
+  0% { transform: translateY(-9px); }
+  38% { transform: translateY(0); }
+  70% { transform: translateY(-6px); }
+  100% { transform: translateY(0); }
+}
+.mtn-cap { transform-box: fill-box; transform-origin: center; }
+.mtn[data-celebrate] .mtn-cap { animation: mtn-cap-toss 1.7s cubic-bezier(0.3, 0.1, 0.4, 1) 0.35s both; }
+@keyframes mtn-cap-toss {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  14% { transform: translate(1px, 3px) rotate(-12deg); }
+  50% { transform: translate(6px, -19px) rotate(400deg); }
+  78% { transform: translate(3px, -9px) rotate(650deg); }
+  100% { transform: translate(0, 0) rotate(720deg); }
+}
+.mtn-cf { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.mtn[data-celebrate] .mtn-cf { animation: mtn-cf 2.1s cubic-bezier(0.2, 0.7, 0.3, 1) var(--d, 0.3s) both; }
+@keyframes mtn-cf {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(0.4); }
+  8% { opacity: 1; }
+  40% { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) rotate(calc(var(--r) * 1deg)) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(var(--dx) * 1.25px), calc(var(--dy) * 1px + 46px)) rotate(calc(var(--r) * 2deg)) scale(0.9); }
+}
+.mtn-cf:nth-child(1) { --dx: -52; --dy: -26; --r: 160; --d: 0.30s; }
+.mtn-cf:nth-child(2) { --dx: -38; --dy: -40; --r: -220; --d: 0.36s; }
+.mtn-cf:nth-child(3) { --dx: -24; --dy: -34; --r: 140; --d: 0.32s; }
+.mtn-cf:nth-child(4) { --dx: -10; --dy: -46; --r: -180; --d: 0.42s; }
+.mtn-cf:nth-child(5) { --dx: 6; --dy: -38; --r: 260; --d: 0.34s; }
+.mtn-cf:nth-child(6) { --dx: 20; --dy: -44; --r: -140; --d: 0.40s; }
+.mtn-cf:nth-child(7) { --dx: 34; --dy: -30; --r: 200; --d: 0.31s; }
+.mtn-cf:nth-child(8) { --dx: 48; --dy: -24; --r: -260; --d: 0.46s; }
+.mtn-cf:nth-child(9) { --dx: -44; --dy: -12; --r: 120; --d: 0.38s; }
+.mtn-cf:nth-child(10) { --dx: -18; --dy: -20; --r: -200; --d: 0.44s; }
+.mtn-cf:nth-child(11) { --dx: 12; --dy: -16; --r: 180; --d: 0.35s; }
+.mtn-cf:nth-child(12) { --dx: 40; --dy: -10; --r: -120; --d: 0.48s; }
+.mtn-cf:nth-child(13) { --dx: -30; --dy: -6; --r: 240; --d: 0.33s; }
+.mtn-cf:nth-child(14) { --dx: 26; --dy: -2; --r: -160; --d: 0.41s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mtn-flag, .mtn-drift, .mtn-leg-a, .mtn-leg-b, .mtn-lean, .mtn-puff, .mtn-speed, .mtn-burst, .mtn-cheerfig, .mtn-cap, .mtn-cf, .mtn-halo, .mtn-camp-glow { animation: none; }
+  .mtn-live, .mtn-lean { transition: none; }
 }
 
 /* ---------- Impresión: una sola tinta, sin barras ni controles ---------- */

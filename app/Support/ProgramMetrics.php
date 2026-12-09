@@ -35,6 +35,7 @@ class ProgramMetrics
         'sin-tutoria' => 'Sin tutoría reciente',
         'intercambio' => 'Intercambio',
         'egresado' => 'Egresados',
+        'cima' => 'Llegaron a la cima',
     ];
 
     private ?AcademicTerm $term = null;
@@ -74,6 +75,10 @@ class ProgramMetrics
         $prevPapa = $previous ? $this->records($previous)->when($scoped, fn ($q) => $q->whereIn('academic_records.student_id', $ids))->avg('papa') : null;
         $open = $this->alerts($ids)->where('atendida', false)->count();
         $active = Student::where('estado', 'activo')->when($scoped, fn ($q) => $q->whereIn('id', $ids))->count();
+        $cohortMap = $this->cohortMap($records, $ids);
+        // Las cumbres del periodo salen de los mismos puntos del mapa (etiqueta `cima`): la cifra de la frase y las marcas no pueden diverger,
+        // y un profesor solo cuenta a sus tutorados porque el mapa ya viene acotado a ellos.
+        $summits = collect($cohortMap['rows'])->pluck('dots')->flatten(1)->filter(fn (array $dot) => in_array('cima', $dot['tags'], true))->count();
 
         return [
             // Cifras de la frase que abre el panel; la vista las redacta.
@@ -85,8 +90,9 @@ class ProgramMetrics
                 'papaDelta' => $avgPapa !== null && $prevPapa !== null ? round((float) $avgPapa - (float) $prevPapa, 1) : null,
                 'advance' => $avgAdvance !== null ? (int) round((float) $avgAdvance) : null,
                 'term' => Labels::termLabel($term),
+                'summits' => $summits,
             ],
-            'cohortMap' => $cohortMap = $this->cohortMap($records, $ids),
+            'cohortMap' => $cohortMap,
             'attentionRows' => $this->attentionRows($ids, collect($cohortMap['rows'])->pluck('dots')->flatten(1)->pluck('tags', 'id')),
             'recentActivity' => $this->recentActivity($ids),
         ];
@@ -221,6 +227,12 @@ class ProgramMetrics
                 $behind && $tags[] = 'rezagado';
                 $quiet && $tags[] = 'sin-tutoria';
 
+                // Llegó a la cima este periodo: ya está en el 100 % y el periodo anterior con registro estaba por debajo. Quien aparece por primera vez
+                // en el 100 % no cuenta: lo más probable es historia que se cargó de golpe, no un logro de este periodo.
+                $before = $previous->get($row->student_id);
+                $summit = $pct >= 100 && $before?->porcentaje_avance !== null && (float) $before->porcentaje_avance < 100;
+                $summit && $tags[] = 'cima';
+
                 return [
                     'id' => (int) $row->student_id,
                     'name' => $name,
@@ -236,7 +248,7 @@ class ProgramMetrics
                     'alertNote' => $alerts->first()?->detalle,
                     'expected' => $expected,
                     'behind' => $behind,
-                    'prevPct' => ($before = $previous->get($row->student_id)) ? (int) max(0, min(100, round((float) $before->porcentaje_avance))) : null,
+                    'prevPct' => $before ? (int) max(0, min(100, round((float) $before->porcentaje_avance))) : null,
                     'lastTutorship' => $last ? Labels::date(Carbon::parse($last)) : null,
                     'tags' => $tags,
                     'url' => route('students.show', $row->student_id),

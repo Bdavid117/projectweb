@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Support\Mountain;
 use App\Support\Navigation;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,23 +101,114 @@ class SharedComponentsTest extends TestCase
         $this->assertStringNotContainsString('aria-label="Radicada (pendiente)"', $html);
     }
 
-    public function test_the_journey_places_today_at_the_plan_progress(): void
+    /** @return list<array<string, string>> */
+    private function journeySteps(): array
     {
-        $steps = [
+        return [
             ['key' => 'ingreso', 'title' => 'Ingreso', 'detail' => 'Cohorte 2020-1', 'state' => 'done'],
             ['key' => 'practica', 'title' => 'Práctica', 'detail' => 'Sin registrar', 'state' => 'pending'],
             ['key' => 'trabajo', 'title' => 'Trabajo de grado', 'detail' => 'Sin registrar', 'state' => 'current'],
             ['key' => 'grado', 'title' => 'Grado', 'detail' => 'Meta del plan', 'state' => 'pending'],
         ];
+    }
 
-        $html = Blade::render('<x-journey :steps="$steps" :progress="$progress" />', ['steps' => $steps, 'progress' => 72]);
+    public function test_the_journey_climbs_a_mountain_to_the_last_known_advance_and_lists_the_milestones(): void
+    {
+        $history = [
+            ['period' => '2024-1', 'advance' => 12],
+            ['period' => '2024-2', 'advance' => 12],
+            ['period' => '2025-1', 'advance' => 45],
+            ['period' => '2025-2', 'advance' => 72],
+        ];
 
-        $this->assertStringContainsString('width: 72%', $html);
-        $this->assertStringContainsString('Hoy', $html);
+        $html = Blade::render('<x-journey :steps="$steps" :history="$history" />', ['steps' => $this->journeySteps(), 'history' => $history]);
+
+        $this->assertStringContainsString('data-mtn-climber', $html);
+        $this->assertStringContainsString('Su avance es del 72 % del plan, según el periodo 2025-2.', $html);
+        $this->assertStringContainsString('<span data-mtn-pct>72</span>', $html);
+        $this->assertSame(3, substr_count($html, 'data-mtn-stop='), 'Cuatro periodos, tres marcas: el periodo plano no suma otra.');
+        $this->assertStringContainsString('data-mtn-fog', $html, 'La niebla va aunque falte poco para la cima: el script la anima.');
         foreach (['Ingreso', 'Práctica', 'Trabajo de grado', 'Grado', 'Cohorte 2020-1'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
-        $this->assertStringNotContainsString('width: 0%', Blade::render('<x-journey :steps="$steps" :progress="null" />', ['steps' => $steps]));
+    }
+
+    public function test_reaching_the_summit_cheers_with_cap_and_diploma_and_only_then(): void
+    {
+        $steps = $this->journeySteps();
+        $top = Blade::render('<x-journey :steps="$steps" :history="$history" />', ['steps' => $steps, 'history' => [
+            ['period' => '2025-2', 'advance' => 88],
+            ['period' => '2026-1', 'advance' => 100],
+        ]]);
+
+        $this->assertStringContainsString('data-pose="cheer"', $top, 'El servidor pinta el estado final: de frente, con el gorro en alto.');
+        $this->assertStringContainsString('mtn-cheerfig', $top);
+        $this->assertStringContainsString('mtn-cap', $top);
+        $this->assertSame(14, substr_count($top, 'mtn-cf '), 'El confeti existe en el HTML aunque solo se vea al celebrar.');
+        $this->assertStringContainsString('¡Cima alcanzada! Plan de estudios completo', $top);
+        $this->assertStringContainsString('Llegó a la cima: completó el plan de estudios.', $top);
+
+        $below = Blade::render('<x-journey :steps="$steps" :history="$history" />', ['steps' => $steps, 'history' => [
+            ['period' => '2026-1', 'advance' => 99],
+        ]]);
+
+        $this->assertStringNotContainsString('data-pose', $below);
+        $this->assertStringNotContainsString('mtn-cheerfig', $below);
+        $this->assertStringNotContainsString('mtn-cf ', $below);
+        $this->assertStringNotContainsString('Cima alcanzada', $below);
+    }
+
+    public function test_the_journey_without_records_shows_the_summit_but_no_climber(): void
+    {
+        $html = Blade::render('<x-journey :steps="$steps" :history="[]" />', ['steps' => $this->journeySteps()]);
+
+        $this->assertStringContainsString('Sin registros académicos todavía', $html);
+        $this->assertStringContainsString('la cima del plan se ve', $html);
+        $this->assertStringContainsString('mtn-flag', $html, 'La cima, con su bandera, siempre se ve.');
+        $this->assertStringNotContainsString('data-mtn-climber', $html);
+        $this->assertStringNotContainsString('data-mtn-pct', $html);
+    }
+
+    public function test_camps_go_over_the_fog_with_the_shape_of_their_stream_and_a_legend_instead_of_text(): void
+    {
+        $history = [['period' => '2025-2', 'advance' => 43], ['period' => '2026-2', 'advance' => 72]];
+        $camps = [['key' => 'practica', 'state' => 'current', 'p' => 43], ['key' => 'trabajo', 'state' => 'done', 'p' => 43]];
+        $html = Blade::render('<x-mountain :view="$view" />', ['view' => Mountain::build($history, 10, $camps)]);
+
+        $this->assertGreaterThan(strpos($html, 'data-mtn-fog'), strpos($html, 'data-mtn-camp="practica"'), 'Los campamentos van encima de la niebla: si no, esta les tapa el banderín.');
+        $this->assertLessThan(strpos($html, 'data-mtn-climber'), strpos($html, 'data-mtn-camp="trabajo"'), 'Y debajo de la figura.');
+        $this->assertSame(2, substr_count($html, 'data-y='), 'Cada campamento dice su altura: el script lo destapa cuando la figura llega.');
+        $this->assertSame(1, substr_count($html, 'mtn-camp-glow'), 'Solo el que sigue en curso lleva resplandor.');
+        $this->assertStringContainsString('M0 -25.5 L5 -30 L10 -25.5 L5 -21 Z', $html, 'La práctica lleva el banderín en rombo (experiencias).');
+        $this->assertStringContainsString('Práctica · en curso', $html);
+        $this->assertStringContainsString('Trabajo de grado · concluido', $html);
+        $this->assertDoesNotMatchRegularExpression('/<text/', $html, 'El dibujo no lleva texto: a 360 px no se lee.');
+        $this->assertStringNotContainsString('data-mtn-camp', Blade::render('<x-mountain :view="$view" />', ['view' => Mountain::build($history)]));
+    }
+
+    public function test_a_summit_with_camps_keeps_the_celebration_and_the_camps_below_it(): void
+    {
+        $view = Mountain::build([['period' => '2025-2', 'advance' => 58], ['period' => '2026-2', 'advance' => 100]], 10, [
+            ['key' => 'practica', 'state' => 'done', 'p' => 58], ['key' => 'trabajo', 'state' => 'done', 'p' => 58],
+        ]);
+        $html = Blade::render('<x-mountain :view="$view" />', ['view' => $view]);
+
+        $this->assertStringContainsString('data-pose="cheer"', $html);
+        $this->assertSame(2, substr_count($html, 'data-mtn-camp='));
+        foreach ($view['camps'] as $camp) {
+            $this->assertGreaterThan(Mountain::pointAt(100)['y'], $camp['y'], 'Los campamentos quedan por debajo de la cima y de quien celebra.');
+        }
+    }
+
+    public function test_two_mountains_on_one_page_do_not_share_the_fog_clip_id(): void
+    {
+        $view = Mountain::build([['period' => '2026-1', 'advance' => 30]]);
+        $first = Blade::render('<x-mountain :view="$view" />', ['view' => $view]);
+        $second = Blade::render('<x-mountain :view="$view" />', ['view' => $view]);
+
+        preg_match('/clipPath id="([^"]+)"/', $first, $a);
+        preg_match('/clipPath id="([^"]+)"/', $second, $b);
+        $this->assertNotSame($a[1], $b[1]);
     }
 
     public function test_the_cohort_map_labels_every_dot_and_prints_the_reading(): void

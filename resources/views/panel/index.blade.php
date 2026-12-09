@@ -3,6 +3,12 @@
     $isProfessor = $h['scoped'];
     $subject = $isProfessor ? ($h['active'] === 1 ? 'estudiante bajo su tutoría' : 'estudiantes bajo su tutoría') : ($h['active'] === 1 ? 'estudiante activo' : 'estudiantes activos');
     $attention = $h['open'] === 0 ? 'ninguno con situaciones por atender' : $h['open'].' con situaciones por atender';
+    $summits = $h['summits'] ?? 0;
+    $summitText = match (true) {
+        $summits === 0 => null,
+        $isProfessor => $summits === 1 ? 'Uno de sus tutorados llegó a la cima este periodo: completó el plan de estudios.' : $summits.' de sus tutorados llegaron a la cima este periodo: completaron el plan de estudios.',
+        default => $summits === 1 ? 'Un estudiante llegó a la cima este periodo: completó el plan de estudios.' : $summits.' estudiantes llegaron a la cima este periodo: completaron el plan de estudios.',
+    };
     $tenths = $h['papaDelta'] === null ? null : (int) round(abs($h['papaDelta']) * 10);
     $delta = match (true) {
         $tenths === null => null,
@@ -28,6 +34,9 @@
                                 {{ $isProfessor ? 'Su PAPA medio es' : 'El PAPA medio es' }} {{ $h['papa'] }}@if($delta), {{ $delta }},@endif
                                 y el avance medio del plan es {{ $h['advance'] }} %.@if($isProfessor) Solo ve a quienes aceptaron su solicitud de tutoría.@endif
                             </p>
+                        @endif
+                        @if($summitText)
+                            <p class="max-w-[62ch] text-lg leading-[1.45] text-[var(--trz-texto-2)]"><a href="{{ route('panel.index', ['tipo' => 'cima']) }}#fin-del-mapa" class="font-semibold text-[var(--trz-hilo-texto)] underline underline-offset-4 hover:text-[var(--trz-tinta)]">{{ $summitText }}</a></p>
                         @endif
                     @endif
                 </div>

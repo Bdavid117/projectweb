@@ -103,6 +103,7 @@
             <span class="inline-flex items-center gap-2"><span class="h-4 w-4 rounded-full border-[2.5px] border-[var(--trz-alerta)]" aria-hidden="true"></span>Con alerta abierta</span>
             <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full border-[2.5px] border-[var(--trz-hilo)] bg-[var(--trz-superficie)]" aria-hidden="true"></span>Sin tutoría reciente (punto hueco)</span>
             <span class="inline-flex items-center gap-2"><span class="h-4 border-l-2 border-dashed border-[var(--trz-hito-texto)]" aria-hidden="true"></span>Avance esperado de la cohorte</span>
+            <span class="inline-flex items-center gap-2"><span class="h-3.5 w-3.5 rounded-full border-2 border-[var(--trz-tinta)] bg-[var(--trz-hilo)] shadow-[inset_0_0_0_2px_var(--trz-superficie)]" aria-hidden="true"></span>Llegó a la cima este periodo</span>
             <span role="status" aria-live="polite" class="font-semibold text-[var(--trz-tinta)]">Mostrando <span x-text="shown">{{ $shown }}</span> de {{ $total }}</span>
         </div>
 
@@ -143,7 +144,7 @@
                         <span class="cohort-trail" @if($dot['pct'] > $prev) data-up @endif @if($dim) data-dim @endif aria-hidden="true"
                             style="--lo: {{ min($prev, $dot['pct']) }}; --span: {{ abs($dot['pct'] - $prev) }}; --r: {{ $dot['row'] }}; --j: {{ $dot['shift'] }}"></span>
                     @endif
-                    <{{ $tag }} @if($tag === 'a') href="{{ $dot['url'] }}" @endif data-dot draggable="false" class="cohort-dot" @if($dot['alert']) data-alert @endif @if(in_array('sin-tutoria', $dot['tags'] ?? [], true)) data-quiet @endif @if($dot['behind'] ?? false) data-behind @endif @if($dim) data-dim aria-hidden="true" tabindex="-1" @endif
+                    <{{ $tag }} @if($tag === 'a') href="{{ $dot['url'] }}" @endif data-dot draggable="false" class="cohort-dot" @if($dot['alert']) data-alert @endif @if(in_array('sin-tutoria', $dot['tags'] ?? [], true)) data-quiet @endif @if(in_array('cima', $dot['tags'] ?? [], true)) data-summit @endif @if($dot['behind'] ?? false) data-behind @endif @if($dim) data-dim aria-hidden="true" tabindex="-1" @endif
                         data-id="{{ $dot['id'] ?? '' }}" data-name="{{ $dot['name'] ?? $dot['label'] }}" data-code="{{ $dot['code'] ?? '' }}" data-cohort="{{ $dot['cohort'] ?? '' }}"
                         data-pct="{{ $dot['pct'] }}" data-papa="{{ $dot['papa'] ?? '' }}" data-papa-low="{{ ($dot['papaLow'] ?? false) ? '1' : '0' }}" data-state="{{ $dot['stateLabel'] ?? '' }}"
                         data-alerts="{{ $dot['alerts'] ?? ($dot['alert'] ? 1 : 0) }}" data-note="{{ $dot['alertNote'] ?? '' }}" data-tags="{{ implode(' ', $dot['tags'] ?? []) }}"
