@@ -7,6 +7,8 @@ import { sessionFile } from './sessions.js';
 // Ids de la base sembrada (php artisan migrate:fresh --seed): Juan es el estudiante 2; el 1 no tiene trabajo de grado.
 const SCREENS = {
     coordinacion: [
+        // La pantalla de inicio: el mapa de cohortes con su recorrido por los periodos.
+        '/panel',
         '/estudiantes/2',
         '/practicas/1',
         '/trabajos-de-grado/1',
@@ -28,7 +30,7 @@ const SCREENS = {
     ],
     asesor: ['/mis-practicas', '/practicas/1'],
     directora: ['/mis-trabajos-de-grado', '/trabajos-de-grado/1'],
-    estudiante: ['/practica', '/trabajo-de-grado', '/perfil'],
+    estudiante: ['/panel', '/practica', '/trabajo-de-grado', '/perfil'],
     // Sin sesión: el inicio de sesión y la recuperación de contraseña.
     invitado: ['/login', '/olvide-mi-contrasena', '/restablecer-contrasena/token-de-prueba?email=nadie%40unal.edu.co'],
 };

@@ -56,7 +56,7 @@
                 @if(empty($cohortMap['rows']))
                     <x-empty-state kind="historia" title="Sin datos de avance por cohorte" text="Cuando haya registros académicos del periodo, cada estudiante aparecerá aquí como un punto." />
                 @else
-                    <x-cohort-map :rows="$cohortMap['rows']" :reading="$cohortMap['reading']" :filters="$cohortMap['filters']" :total="$cohortMap['total']" :initial="$cohortFilter ?? 'todos'" />
+                    <x-cohort-map :rows="$cohortMap['rows']" :reading="$cohortMap['reading']" :filters="$cohortMap['filters']" :total="$cohortMap['total']" :initial="$cohortFilter ?? 'todos'" :periods="$cohortMap['periods'] ?? []" />
                 @endif
             </x-section>
 

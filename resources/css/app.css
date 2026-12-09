@@ -244,6 +244,12 @@
   transform: translateX(calc(var(--a) * -100%));
   white-space: nowrap;
 }
+/* Variables de posición del mapa, registradas como números para que el recorrido por los periodos pueda ANIMARLAS con una transición. Sin soporte
+   (navegadores viejos) el punto salta de un periodo al siguiente. */
+@property --px { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --e { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --edge { syntax: "<number>"; inherits: false; initial-value: 0; }
+
 .cohort-dot, .cohort-cluster {
   position: absolute;
   left: calc(var(--tx) * 1px + var(--px) * 1% * var(--k) + var(--nx, 0) * 1px);
@@ -279,9 +285,10 @@
   background: var(--trz-superficie);
 }
 
-/* Un punto en el 100 % cae justo en el borde derecho del mapa y el marco lo cortaba por la mitad: se corre unos píxeles hacia adentro
-   (el desplazamiento no cambia con el zoom, así que sigue dentro del marco al acercar). */
-.cohort-dot[data-pct="100"] { margin-left: -18px; }
+/* Un punto en el 100 % (o en el 0 %) cae justo en el borde del mapa y el marco lo cortaba por la mitad: se corre 7 px hacia adentro
+   (el desplazamiento no cambia con el zoom, así que sigue dentro del marco al acercar). El servidor pone --edge: 1 a quien está en el 100 % y
+   -1 a quien está en el 0 %; al recorrer los periodos el script lo pone según el avance de cada periodo. */
+.cohort-dot { margin-left: calc(-11px - var(--edge, 0) * 7px); }
 
 /* Llegó a la cima este periodo: un punto lleno con un aro oscuro por fuera y uno claro por dentro (una diana: la meta alcanzada). Ni rombo ni
    ámbar (son de las experiencias) ni aro rojo (es la alerta). Ocupa lo mismo que los demás: el aro va en el propio punto. */
@@ -358,6 +365,31 @@
 .cohort-trail[data-up]::after { left: auto; right: 0; clip-path: polygon(0 0, 0 100%, 100% 50%); }
 .cohort-map[data-trails] .cohort-trail { display: block; }
 .cohort-map[data-trails] .cohort-trail[data-dim] { opacity: 0.12; }
+
+/* Recorrido por los periodos (data-replay en el marco mientras se muestra un periodo que no es el de hoy). Los puntos se deslizan hacia su avance de
+   ese periodo; quien aún no tenía registro se desvanece. Las marcas de alerta, tutoría, cima y los rastros se calculan con el periodo de HOY: no se
+   dibujan mientras se mira otro, para no afirmar algo falso de un periodo pasado. */
+.cohort-map[data-replay] .cohort-dot,
+.cohort-map[data-replay] .cohort-expected {
+  transition: --px 700ms ease-in-out, --e 700ms ease-in-out, --edge 700ms ease-in-out, opacity 300ms ease-out;
+}
+.cohort-dot[data-away] { opacity: 0; pointer-events: none; }
+
+/* Deslizador de los periodos, con los tokens del proyecto: el nativo (con accent-color) deja la parte sin rellenar en blanco en el tema oscuro.
+   --fill (lo pone la vista) es lo que ya se recorrió; la altura de 44 px es la zona táctil, la pista es solo de 6. */
+.cohort-range { appearance: none; -webkit-appearance: none; background: transparent; }
+.cohort-range::-webkit-slider-runnable-track { height: 6px; border-radius: 9999px; background: linear-gradient(to right, var(--trz-hilo) var(--fill, 100%), var(--trz-borde-control) var(--fill, 100%)); }
+.cohort-range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border: 3px solid var(--trz-superficie); border-radius: 9999px; background: var(--trz-hilo); box-shadow: 0 0 0 1.5px var(--trz-hilo); }
+.cohort-range::-moz-range-track { height: 6px; border-radius: 9999px; background: var(--trz-borde-control); }
+.cohort-range::-moz-range-progress { height: 6px; border-radius: 9999px; background: var(--trz-hilo); }
+.cohort-range::-moz-range-thumb { width: 16px; height: 16px; border: 3px solid var(--trz-superficie); border-radius: 9999px; background: var(--trz-hilo); box-shadow: 0 0 0 1.5px var(--trz-hilo); }
+.cohort-map[data-replay] .cohort-trail { display: none; }
+.cohort-map[data-replay] .cohort-dot::before { width: 10px; height: 10px; border: 0; outline: 0; background: var(--trz-hilo); }
+.cohort-map[data-replay] .cohort-dot[data-summit]::before { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cohort-map[data-replay] .cohort-dot,
+  .cohort-map[data-replay] .cohort-expected { transition: none; }
+}
 
 .cohort-viewport[data-selecting] { touch-action: none; cursor: crosshair; }
 
