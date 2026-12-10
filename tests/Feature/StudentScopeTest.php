@@ -67,8 +67,8 @@ class StudentScopeTest extends TestCase
 
     public function test_the_tutor_filter_and_the_active_counter_do_not_leak_other_students(): void
     {
-        $this->actingAs($this->carlos)->get('/estudiantes')->assertDontSee('Tutor: todos')->assertSee('4 estudiantes activos entre sus tutorados');
-        $this->actingAs($this->coordinator)->get('/estudiantes')->assertSee('Tutor: todos')->assertSee('6 estudiantes activos en el programa');
+        $this->actingAs($this->carlos)->get('/estudiantes')->assertDontSee('Tutor: todos')->assertSee('5 estudiantes activos entre sus tutorados');
+        $this->actingAs($this->coordinator)->get('/estudiantes')->assertSee('Tutor: todos')->assertSee('7 estudiantes activos en el programa');
     }
 
     public function test_a_professor_without_tutored_students_is_told_how_to_get_some_unless_they_are_filtering(): void

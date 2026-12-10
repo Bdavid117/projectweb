@@ -39,7 +39,7 @@ class ProgramMetrics
     ];
 
     /** Estados que se miden contra el resto de su cohorte: quien está de intercambio o ya egresó no tiene un «atraso» ni una «tutoría pendiente» que señalar. */
-    private const MEASURED = ['activo', 'en_riesgo'];
+    private const MEASURED = Student::IN_PROGRAM;
 
     private ?AcademicTerm $term = null;
 
@@ -77,7 +77,7 @@ class ProgramMetrics
         $previous = $this->previousTerm($term);
         $prevPapa = $previous ? $this->records($previous)->when($scoped, fn ($q) => $q->whereIn('academic_records.student_id', $ids))->avg('papa') : null;
         $open = $this->alerts($ids)->where('atendida', false)->count();
-        $active = Student::where('estado', 'activo')->when($scoped, fn ($q) => $q->whereIn('id', $ids))->count();
+        $active = Student::inProgram()->when($scoped, fn ($q) => $q->whereIn('students.id', $ids))->count();
         $cohortMap = $this->cohortMap($records, $ids);
         // Las cumbres del periodo salen de los mismos puntos del mapa (etiqueta `cima`): la cifra de la frase y las marcas no pueden diverger,
         // y un profesor solo cuenta a sus tutorados porque el mapa ya viene acotado a ellos.
@@ -94,7 +94,7 @@ class ProgramMetrics
                 'advance' => $avgAdvance !== null ? (int) round((float) $avgAdvance) : null,
                 'term' => Labels::termLabel($term),
                 'summits' => $summits,
-            ],
+            ] + $this->coverage($term, $ids),
             'cohortMap' => $cohortMap,
             'attentionRows' => $this->attentionRows($ids, collect($cohortMap['rows'])->pluck('dots')->flatten(1)->pluck('tags', 'id')),
             'recentActivity' => $this->recentActivity($ids),
@@ -104,7 +104,7 @@ class ProgramMetrics
     public function indicators(): array
     {
         $term = $this->term();
-        $active = Student::where('estado', 'activo')->count();
+        $active = Student::inProgram()->count();
 
         $internships = Internship::whereDate('fecha_inicio', '<=', today())
             ->where(fn ($q) => $q->whereNull('fecha_fin')->orWhereDate('fecha_fin', '>=', today()))
@@ -117,7 +117,7 @@ class ProgramMetrics
 
         return [
             // Cifras de la frase que abre Indicadores.
-            'headline' => ['active' => $active, 'internships' => $internships, 'theses' => $theses, 'filed' => $filed, 'pending' => $pending],
+            'headline' => ['active' => $active, 'internships' => $internships, 'theses' => $theses, 'filed' => $filed, 'pending' => $pending] + $this->coverage($term, null),
             'papaHistogram' => $histogram = $this->papaHistogram($term),
             'papaUnit' => $this->dotUnit(array_column($histogram, 'count')),
             'participation' => $participation = $this->participation($active),
@@ -127,6 +127,30 @@ class ProgramMetrics
     }
 
     /** Estudiantes que representa cada punto para que la fila más larga no pase de MAX_DOTS. */
+    /**
+     * A quiénes alcanzan el mapa, el PAPA y el avance medios: solo a quien tiene registro académico del periodo vigente. Quien se cargó sin PAPA, o
+     * cuyo último registro es de otro periodo, sigue en el listado pero no entra en esas cifras; se cuenta aparte para que la pantalla lo diga y
+     * el número de estudiantes de la frase no parezca contradecir al del mapa. Solo cuentan los estudiantes que se miden (activos o en riesgo):
+     * un egresado sin registro del periodo es lo esperado.
+     *
+     * @param  list<int>|null  $ids  null = todos los estudiantes (Coordinación)
+     * @return array{recorded: int, unrecorded: int}
+     */
+    private function coverage(?AcademicTerm $term, ?array $ids): array
+    {
+        if ($term === null) {
+            return ['recorded' => 0, 'unrecorded' => 0];
+        }
+
+        $scope = fn ($query, string $column) => $ids === null ? $query : $query->whereIn($column, $ids);
+
+        return [
+            'recorded' => $scope(AcademicRecord::query()->where('term_id', $term->id), 'student_id')->distinct()->count('student_id'),
+            'unrecorded' => $scope(Student::query()->whereIn('estado', self::MEASURED), 'id')
+                ->whereDoesntHave('academicRecords', fn ($records) => $records->where('term_id', $term->id))->count(),
+        ];
+    }
+
     private function dotUnit(array $counts): int
     {
         return max(1, (int) ceil(max([1, ...$counts]) / self::MAX_DOTS));
