@@ -25,7 +25,6 @@ class CohortReplayTest extends TestCase
         $this->assertMatchesRegularExpression('/<input type="range" min="0" max="\d+" step="1"/', $html, 'El deslizador recorre los periodos (también sin reproducción automática).');
         $this->assertMatchesRegularExpression('/<span class="sr-only">Periodo que se muestra en el mapa<\/span>/', $html, 'El deslizador tiene nombre accesible.');
         $this->assertMatchesRegularExpression('/data-hist="[\d,]*"/', $html);
-        $this->assertMatchesRegularExpression('/data-e-by="[\d,]+"/', $html);
         $this->assertMatchesRegularExpression('/aria-valuetext="2026-2, hoy"/', $html, 'El deslizador anuncia el periodo con texto, no con un número de posición.');
     }
 
@@ -40,7 +39,7 @@ class CohortReplayTest extends TestCase
         $this->assertStringContainsString('data-dot', $html, 'El mapa sigue ahí.');
         $this->assertStringNotContainsString('Recorrido por los periodos', $html);
         $this->assertStringNotContainsString('data-hist=', $html);
-        $this->assertStringNotContainsString('data-e-by=', $html);
+        $this->assertStringNotContainsString('data-typ-by=', $html);
     }
 
     public function test_a_dot_at_either_end_of_the_map_is_nudged_inward_by_a_variable_not_by_its_percentage(): void

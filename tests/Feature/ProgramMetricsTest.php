@@ -72,25 +72,6 @@ class ProgramMetricsTest extends TestCase
         $this->assertStringContainsString('/estudiantes/', $rows[0]['url']);
     }
 
-    public function test_every_dot_knows_how_far_its_cohort_should_be_and_who_lags(): void
-    {
-        $this->seed(DatabaseSeeder::class);
-
-        $map = (new ProgramMetrics)->panel()['cohortMap'];
-        $dots = collect($map['rows'])->pluck('dots')->flatten(1)->keyBy('code');
-
-        // 10 semestres de plan (supuesto en config) y periodo 2026-2: quien ingresó en 2019-2 ya debería ir al 100 %, quien ingresó en 2023-1, al 70 %.
-        $this->assertSame(100, $dots['2019087']['expected']);
-        $this->assertSame(70, $dots['2023019']['expected']);
-        $this->assertSame(60, $dots['2023044']['expected']);
-        $this->assertFalse($dots['2019087']['behind'], 'A 12 puntos de lo esperado todavía está dentro del margen de 15.');
-        $this->assertTrue($dots['2023019']['behind']);
-        $this->assertContains('rezagado', $dots['2023019']['tags']);
-        $this->assertFalse($dots['2023044']['behind'], 'Quien está de intercambio no se mide contra el plan.');
-        $this->assertSame(['2019' => 100, '2023' => 65], collect($map['rows'])->pluck('expected', 'label')->only(['2019', '2023'])->all(), 'La fila usa el promedio de sus dos cohortes.');
-        $this->assertSame(collect($dots)->filter(fn ($d) => $d['behind'])->count(), collect($map['filters'])->firstWhere('key', 'rezagado')['count']);
-    }
-
     public function test_dots_carry_the_previous_period_and_the_last_tutorship(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -251,19 +232,6 @@ class ProgramMetricsTest extends TestCase
         foreach (AcademicRecord::where('student_id', $juan->id)->with('term')->get() as $record) {
             $this->assertSame((int) round((float) $record->porcentaje_avance), $dots['2020123']['hist'][$at($record->term->codigo)]);
         }
-    }
-
-    public function test_the_expected_line_of_each_row_is_given_for_every_period(): void
-    {
-        $this->seed(DatabaseSeeder::class);
-        $map = (new ProgramMetrics)->panel()['cohortMap'];
-        $periods = $map['periods'];
-        $row2020 = collect($map['rows'])->firstWhere('label', '2020');
-
-        $this->assertCount(count($periods), $row2020['expectedAt']);
-        $this->assertSame($row2020['expected'], end($row2020['expectedAt']), 'En el periodo de hoy coincide con la línea que ya pintaba el servidor.');
-        $this->assertSame(0, $row2020['expectedAt'][array_search('2020-1', $periods, true)], 'La cohorte 2020 todavía no avanza en su primer periodo.');
-        $this->assertSame(35, $row2020['expectedAt'][array_search('2022-1', $periods, true)], '3,5 de 10 semestres.');
     }
 
     public function test_the_period_history_only_covers_the_students_the_viewer_can_see(): void

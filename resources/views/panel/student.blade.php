@@ -23,7 +23,7 @@
             <x-frase>{{ $sentence }}</x-frase>
 
             <x-section title="Mi recorrido" heading-id="recorrido">
-                <x-journey :steps="$dashboard['journey']['steps']" :history="$dashboard['journey']['history']" :camps="$dashboard['journey']['camps']" class="pt-2" />
+                <x-journey :steps="$dashboard['journey']['steps']" :history="$dashboard['journey']['history']" :camps="$dashboard['journey']['camps']" :flags="$dashboard['journey']['flags']" :next="$dashboard['journey']['next']" class="pt-2" />
             </x-section>
 
             <div class="grid grid-cols-1 items-start gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_520px]">

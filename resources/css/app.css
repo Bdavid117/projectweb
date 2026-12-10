@@ -247,7 +247,7 @@
 /* Variables de posición del mapa, registradas como números para que el recorrido por los periodos pueda ANIMARLAS con una transición. Sin soporte
    (navegadores viejos) el punto salta de un periodo al siguiente. */
 @property --px { syntax: "<number>"; inherits: false; initial-value: 0; }
-@property --e { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --typ { syntax: "<number>"; inherits: false; initial-value: 0; }
 @property --edge { syntax: "<number>"; inherits: false; initial-value: 0; }
 
 .cohort-dot, .cohort-cluster {
@@ -328,10 +328,10 @@
 .cohort-cluster[data-alert] { border-color: var(--trz-alerta); }
 .cohort-cluster[data-selected] { box-shadow: 0 0 0 2px var(--trz-superficie), 0 0 0 4.5px var(--trz-hilo-texto); }
 
-/* Avance esperado de la cohorte: raya discontinua vertical sobre toda su fila (en el borde derecho queda dentro, no recortada). */
-.cohort-expected {
+/* Avance típico de la cohorte (la mediana de quienes siguen activos): raya discontinua vertical sobre toda su fila (en el borde derecho queda dentro, no recortada). */
+.cohort-typical {
   position: absolute;
-  left: calc(var(--tx) * 1px + var(--e) * 1% * var(--k));
+  left: calc(var(--tx) * 1px + var(--typ) * 1% * var(--k));
   top: calc(var(--ty) * 1px + var(--r) * var(--rowh) * var(--k) * 1px);
   height: calc(var(--rowh) * var(--k) * 1px);
   margin-left: -2px;
@@ -370,10 +370,11 @@
    ese periodo; quien aún no tenía registro se desvanece. Las marcas de alerta, tutoría, cima y los rastros se calculan con el periodo de HOY: no se
    dibujan mientras se mira otro, para no afirmar algo falso de un periodo pasado. */
 .cohort-map[data-replay] .cohort-dot,
-.cohort-map[data-replay] .cohort-expected {
-  transition: --px 700ms ease-in-out, --e 700ms ease-in-out, --edge 700ms ease-in-out, opacity 300ms ease-out;
+.cohort-map[data-replay] .cohort-typical {
+  transition: --px 700ms ease-in-out, --typ 700ms ease-in-out, --edge 700ms ease-in-out, opacity 300ms ease-out;
 }
-.cohort-dot[data-away] { opacity: 0; pointer-events: none; }
+.cohort-dot[data-away],
+.cohort-typical[data-away] { opacity: 0; pointer-events: none; }
 
 /* Deslizador de los periodos, con los tokens del proyecto: el nativo (con accent-color) deja la parte sin rellenar en blanco en el tema oscuro.
    --fill (lo pone la vista) es lo que ya se recorrió; la altura de 44 px es la zona táctil, la pista es solo de 6. */
@@ -388,7 +389,7 @@
 .cohort-map[data-replay] .cohort-dot[data-summit]::before { box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
   .cohort-map[data-replay] .cohort-dot,
-  .cohort-map[data-replay] .cohort-expected { transition: none; }
+  .cohort-map[data-replay] .cohort-typical { transition: none; }
 }
 
 .cohort-viewport[data-selecting] { touch-action: none; cursor: crosshair; }
@@ -469,6 +470,15 @@
   }
 }
 .mtn-live { transition: opacity 0.3s ease-out; }
+
+/* La luz del día sigue al avance en cuatro franjas (`data-sky` en la figura; el servidor pone la final y el script la cambia mientras la
+   figura sube). El calor junto a las nubes es fuerte al alba, se aclara hacia el día y vuelve dorado en la cima: nunca hay ocaso ni noche,
+   que se leerían como «se hace tarde». Los colores son los tokens de siempre (el tema oscuro los cambia solo). */
+.mtn-sky-warm { opacity: 0.3; transition: opacity 1.4s ease-out; }
+.mtn[data-sky="alba"] .mtn-sky-warm { opacity: 0.5; }
+.mtn[data-sky="manana"] .mtn-sky-warm { opacity: 0.3; }
+.mtn[data-sky="dia"] .mtn-sky-warm { opacity: 0.14; }
+.mtn[data-sky="oro"] .mtn-sky-warm { opacity: 0.4; }
 
 /* Piernas: parado, ligeramente abiertas; caminando (el script marca data-walking), un paso alterno en torno a la cadera. La cadencia (--step)
    y la zancada (--swing) dependen del ritmo del periodo (data-pace), de modo que un avance a pulso se ve distinto de uno a buen ritmo. */
@@ -604,7 +614,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mtn-flag, .mtn-drift, .mtn-leg-a, .mtn-leg-b, .mtn-lean, .mtn-puff, .mtn-speed, .mtn-burst, .mtn-cheerfig, .mtn-cap, .mtn-cf, .mtn-halo, .mtn-camp-glow { animation: none; }
-  .mtn-live, .mtn-lean { transition: none; }
+  .mtn-live, .mtn-lean, .mtn-sky-warm { transition: none; }
 }
 
 /* ---------- Impresión: una sola tinta, sin barras ni controles ---------- */

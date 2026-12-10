@@ -5,10 +5,10 @@
      código, se acerca y se mueve, se compara con el periodo anterior, se selecciona con un recuadro y se exporta a CSV; la misma lista
      puede verse como tabla ordenable. Pulsar el año de una fila resume esa cohorte.
      Zoom y desplazamiento son tres variables CSS del marco (--k, --tx, --ty): cada punto, marca y burbuja se coloca con ellas. La posición
-     de cada elemento es un dato por fila, por eso `style` solo lleva variables (--px, --r, --j, --e, --lo, --span). Sin JavaScript el mapa
+     de cada elemento es un dato por fila, por eso `style` solo lleva variables (--px, --r, --j, --typ, --lo, --span). Sin JavaScript el mapa
      queda como una vista fija y los puntos siguen siendo enlaces.
      «Recorrido por los periodos»: con dos o más periodos con datos, un deslizador (y un botón de reproducir) muestra dónde estaba cada estudiante
-     en cada periodo. Solo mueve --px y --e; el avance de hoy (data-pct) y las marcas siguen siendo lo que pintó el servidor. --}}
+     en cada periodo. Solo mueve --px y --typ; el avance de hoy (data-pct) y las marcas siguen siendo lo que pintó el servidor. --}}
 @php
     $keys = collect($filters)->pluck('key')->all();
     $active = $initial === 'todos' ? [] : array_values(array_intersect(explode(',', $initial), $keys));
@@ -29,7 +29,7 @@
     $toolIcon = $tool.' max-sm:w-11 max-sm:justify-center max-sm:px-0';
 @endphp
 <figure {{ $attributes->merge(['class' => 'cohort-map flex flex-col gap-3']) }} data-filter="{{ $active ? implode(',', $active) : 'todos' }}"
-    x-data="cohortMap(@js(['tipos' => $active, 'shown' => $shown, 'total' => $total, 'rows' => $rowCount, 'labels' => collect($rows)->pluck('label')->all(), 'kinds' => $kinds, 'clusterOver' => 150, 'periods' => array_values($periods)]))">
+    x-data="cohortMap(@js(['tipos' => $active, 'shown' => $shown, 'total' => $total, 'rows' => $rowCount, 'labels' => collect($rows)->pluck('label')->all(), 'typical' => collect($rows)->map(fn ($row) => $row['typical'] ?? null)->all(), 'kinds' => $kinds, 'clusterOver' => 150, 'periods' => array_values($periods)]))">
     <a href="#fin-del-mapa" class="sr-only focus:not-sr-only focus:w-fit focus:rounded-[var(--radius-md)] focus:bg-[var(--trz-superficie)] focus:px-3 focus:py-2 focus:font-semibold focus:text-[var(--trz-hilo-texto)]">Saltar el mapa</a>
 
     @if(count($filters) > 1)
@@ -104,7 +104,9 @@
             <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-[var(--trz-hilo)]" aria-hidden="true"></span>Estudiante</span>
             <span class="inline-flex items-center gap-2"><span class="h-4 w-4 rounded-full border-[2.5px] border-[var(--trz-alerta)]" aria-hidden="true"></span>Con alerta abierta</span>
             <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full border-[2.5px] border-[var(--trz-hilo)] bg-[var(--trz-superficie)]" aria-hidden="true"></span>Sin tutoría reciente (punto hueco)</span>
-            <span class="inline-flex items-center gap-2"><span class="h-4 border-l-2 border-dashed border-[var(--trz-hito-texto)]" aria-hidden="true"></span>Avance esperado de la cohorte</span>
+            @if(collect($rows)->contains(fn ($row) => ($row['typical'] ?? null) !== null))
+                <span class="inline-flex items-center gap-2"><span class="h-4 border-l-2 border-dashed border-[var(--trz-hito-texto)]" aria-hidden="true"></span>Avance típico de la cohorte (mediana de quienes siguen activos)</span>
+            @endif
             <span class="inline-flex items-center gap-2"><span class="h-3.5 w-3.5 rounded-full border-2 border-[var(--trz-tinta)] bg-[var(--trz-hilo)] shadow-[inset_0_0_0_2px_var(--trz-superficie)]" aria-hidden="true"></span>Llegó a la cima este periodo</span>
             <span role="status" aria-live="polite" class="font-semibold text-[var(--trz-tinta)]">Mostrando <span x-text="shown">{{ $shown }}</span> de {{ $total }}</span>
         </div>
@@ -151,7 +153,9 @@
 
             <div x-ref="plot" class="cohort-plot relative min-w-0 flex-1 overflow-hidden">
                 @foreach($rows as $r => $row)
-                    <span class="cohort-expected" @if(! empty($row['expectedAt'])) data-e-by="{{ implode(',', $row['expectedAt']) }}" @endif style="--e: {{ $row['expected'] ?? 0 }}; --r: {{ $r }}" aria-hidden="true" title="Avance esperado de la cohorte {{ $row['label'] }}: {{ $row['expected'] ?? 0 }} %"></span>
+                    @if(($row['typical'] ?? null) !== null)
+                        <span class="cohort-typical" @if(! empty($row['typicalAt'])) data-typ-by="{{ implode(',', array_map(fn ($v) => $v ?? '', $row['typicalAt'])) }}" @endif style="--typ: {{ $row['typical'] }}; --r: {{ $r }}" aria-hidden="true" title="Avance típico de la cohorte {{ $row['label'] }}: {{ $row['typical'] }} % (mediana de {{ $row['peers'] ?? 0 }} estudiantes activos)"></span>
+                    @endif
                 @endforeach
                 @foreach($allDots as $dot)
                     @php
@@ -163,11 +167,11 @@
                         <span class="cohort-trail" @if($dot['pct'] > $prev) data-up @endif @if($dim) data-dim @endif aria-hidden="true"
                             style="--lo: {{ min($prev, $dot['pct']) }}; --span: {{ abs($dot['pct'] - $prev) }}; --r: {{ $dot['row'] }}; --j: {{ $dot['shift'] }}"></span>
                     @endif
-                    <{{ $tag }} @if($tag === 'a') href="{{ $dot['url'] }}" @endif data-dot draggable="false" class="cohort-dot" @if($dot['alert']) data-alert @endif @if(in_array('sin-tutoria', $dot['tags'] ?? [], true)) data-quiet @endif @if(in_array('cima', $dot['tags'] ?? [], true)) data-summit @endif @if($dot['behind'] ?? false) data-behind @endif @if($dim) data-dim aria-hidden="true" tabindex="-1" @endif
+                    <{{ $tag }} @if($tag === 'a') href="{{ $dot['url'] }}" @endif data-dot draggable="false" class="cohort-dot" @if($dot['alert']) data-alert @endif @if(in_array('sin-tutoria', $dot['tags'] ?? [], true)) data-quiet @endif @if(in_array('cima', $dot['tags'] ?? [], true)) data-summit @endif @if($dot['below'] ?? false) data-below @endif @if($dim) data-dim aria-hidden="true" tabindex="-1" @endif
                         data-id="{{ $dot['id'] ?? '' }}" data-name="{{ $dot['name'] ?? $dot['label'] }}" data-code="{{ $dot['code'] ?? '' }}" data-cohort="{{ $dot['cohort'] ?? '' }}"
                         data-pct="{{ $dot['pct'] }}" data-papa="{{ $dot['papa'] ?? '' }}" data-papa-low="{{ ($dot['papaLow'] ?? false) ? '1' : '0' }}" data-state="{{ $dot['stateLabel'] ?? '' }}"
                         data-alerts="{{ $dot['alerts'] ?? ($dot['alert'] ? 1 : 0) }}" data-note="{{ $dot['alertNote'] ?? '' }}" data-tags="{{ implode(' ', $dot['tags'] ?? []) }}"
-                        data-expected="{{ $dot['expected'] ?? 0 }}" @if($prev !== null) data-prev="{{ $prev }}" @endif @if(! empty($dot['lastTutorship'])) data-last="{{ $dot['lastTutorship'] }}" @endif
+                        @if(($dot['typical'] ?? null) !== null) data-typical="{{ $dot['typical'] }}" @endif @if($prev !== null) data-prev="{{ $prev }}" @endif @if(! empty($dot['lastTutorship'])) data-last="{{ $dot['lastTutorship'] }}" @endif
                         @if(! empty($dot['hist'])) data-hist="{{ implode(',', array_map(fn ($v) => $v ?? '', $dot['hist'])) }}" @endif data-row="{{ $dot['row'] }}" data-shift="{{ $dot['shift'] }}"
                         aria-label="{{ $dot['label'] }}{{ $tag === 'a' ? '. Abrir la ficha' : '' }}"
                         style="--px: {{ $dot['pct'] }}; --edge: {{ $dot['pct'] >= 100 ? 1 : ($dot['pct'] <= 0 ? -1 : 0) }}; --r: {{ $dot['row'] }}; --j: {{ $dot['shift'] }}"></{{ $tag }}>
@@ -192,7 +196,7 @@
                 <span class="h-2 flex-1 overflow-hidden rounded-full bg-[var(--trz-linea)]"><span class="block h-full rounded-full bg-[var(--trz-hilo)]" :style="`width: ${tip ? tip.pct : 0}%`"></span></span>
                 <span class="text-sm font-bold tabular-nums text-[var(--trz-tinta)]" x-text="tip ? tip.pct + ' % del plan' : ''"></span>
             </span>
-            <span x-show="tip && tip.expected > 0" class="text-[13px] leading-snug text-[var(--trz-texto-2)]" x-text="tip ? (tip.behind ? 'Se esperaría el ' + tip.expected + ' %: va ' + (tip.expected - tip.pct) + ' puntos por debajo.' : 'Se esperaría el ' + tip.expected + ' % para su cohorte.') : ''"></span>
+            <span x-show="tip && tip.typical !== null" class="text-[13px] leading-snug text-[var(--trz-texto-2)]" x-text="tip && tip.typical !== null ? (tip.below ? 'Lo típico en su cohorte es el ' + tip.typical + ' %: va ' + (tip.typical - tip.pct) + ' puntos por debajo.' : 'Lo típico en su cohorte es el ' + tip.typical + ' %.') : ''"></span>
             <span class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
                 <span class="text-[var(--trz-texto-2)]">PAPA <b class="font-bold" :class="tip && tip.papaLow ? 'text-[var(--trz-alerta)]' : 'text-[var(--trz-tinta)]'" x-text="tip ? tip.papa : ''"></b><span x-show="tip && tip.papaLow" class="font-semibold text-[var(--trz-alerta)]"> · bajo el mínimo</span></span>
                 <span class="text-[var(--trz-texto-2)]">Estado <b class="font-bold text-[var(--trz-tinta)]" x-text="tip ? tip.state : ''"></b></span>
@@ -232,7 +236,7 @@
             <h3 class="font-display text-lg font-semibold text-[var(--trz-tinta)]" x-text="summary ? 'Ingresaron en ' + summary.label : ''"></h3>
             <button type="button" @click="closeSummary()" aria-label="Cerrar el resumen" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--trz-texto-2)] hover:bg-[var(--trz-hilo-fondo)]"><x-ui-icon name="x" class="h-[18px] w-[18px]" /></button>
         </div>
-        <dl class="mt-1 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-7">
+        <dl class="mt-1 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
             <template x-for="stat in (summary ? summary.stats : [])" :key="stat.label">
                 <div class="flex flex-col"><dt class="text-[13px] text-[var(--trz-texto-2)]" x-text="stat.label"></dt><dd class="text-xl font-bold tabular-nums text-[var(--trz-tinta)]" x-text="stat.value"></dd></div>
             </template>
@@ -245,7 +249,7 @@
             <caption class="sr-only">Estudiantes que cumplen el filtro; cada columna se puede ordenar</caption>
             <thead>
                 <tr class="border-b-[1.5px] border-[var(--trz-linea)] text-[13px] text-[var(--trz-texto-2)]">
-                    @foreach([['name', 'Estudiante', ''], ['cohort', 'Cohorte', 'hidden sm:table-cell'], ['pct', 'Avance', ''], ['expected', 'Esperado', 'hidden md:table-cell'], ['papaNum', 'PAPA', ''], ['state', 'Estado', 'hidden sm:table-cell'], ['alerts', 'Alertas', 'hidden md:table-cell'], ['lastKey', 'Última tutoría', 'hidden lg:table-cell']] as [$key, $label, $visibility])
+                    @foreach([['name', 'Estudiante', ''], ['cohort', 'Cohorte', 'hidden sm:table-cell'], ['pct', 'Avance', ''], ['typical', 'Típico', 'hidden md:table-cell'], ['papaNum', 'PAPA', ''], ['state', 'Estado', 'hidden sm:table-cell'], ['alerts', 'Alertas', 'hidden md:table-cell'], ['lastKey', 'Última tutoría', 'hidden lg:table-cell']] as [$key, $label, $visibility])
                         <th scope="col" class="{{ $visibility }} px-3 text-left font-semibold" :aria-sort="sortKey === '{{ $key }}' ? (sortDir === 1 ? 'ascending' : 'descending') : 'none'">
                             <button type="button" @click="sortBy('{{ $key }}')" class="inline-flex min-h-11 items-center gap-1 font-semibold hover:text-[var(--trz-tinta)]">{{ $label }}<span x-show="sortKey === '{{ $key }}'" x-text="sortDir === 1 ? '↑' : '↓'" aria-hidden="true"></span></button>
                         </th>
@@ -258,7 +262,7 @@
                         <th scope="row" class="px-3 py-2.5 text-left font-normal"><a :href="s.url || null" class="font-semibold text-[var(--trz-tinta)] hover:text-[var(--trz-hilo-texto)] hover:underline" x-text="s.name"></a><span class="block text-[13px] text-[var(--trz-texto-2)]" x-text="s.code"></span></th>
                         <td class="hidden px-3 sm:table-cell" x-text="s.cohort"></td>
                         <td class="px-3 font-semibold tabular-nums" x-text="s.pct + ' %'"></td>
-                        <td class="hidden px-3 tabular-nums text-[var(--trz-texto-2)] md:table-cell" x-text="s.expected + ' %'"></td>
+                        <td class="hidden px-3 tabular-nums text-[var(--trz-texto-2)] md:table-cell" x-text="s.typical === null ? '—' : s.typical + ' %'"></td>
                         <td class="px-3 font-semibold tabular-nums" :class="s.papaLow ? 'text-[var(--trz-alerta)]' : ''" x-text="s.papa"></td>
                         <td class="hidden px-3 sm:table-cell" x-text="s.state"></td>
                         <td class="hidden px-3 tabular-nums md:table-cell" x-text="s.alerts || '—'"></td>

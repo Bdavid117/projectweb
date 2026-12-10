@@ -14,10 +14,12 @@
         'lead' => \App\Support\Mountain::FOG_LEAD,
         'summit' => $view['summit'],
         'summitNote' => $view['summit'] ? $view['note'] : '',
+        'sky' => \App\Support\Mountain::SKY_BANDS,
+        'sun' => \App\Support\Mountain::SUN,
         'stops' => array_map(fn (array $stop) => ['p' => $stop['p'], 'label' => $stop['label'], 'change' => $stop['change'], 'pace' => $stop['pace'], 'note' => $stop['note']], $view['stops']),
     ];
 @endphp
-<figure {{ $attributes->merge(['class' => 'mtn flex min-w-0 flex-col gap-3']) }} x-data="mountain(@js($config))" data-intro>
+<figure {{ $attributes->merge(['class' => 'mtn flex min-w-0 flex-col gap-3']) }} x-data="mountain(@js($config))" data-intro data-sky="{{ $view['sky'] }}">
     <p class="sr-only">{{ $view['summary'] }}</p>
 
     <div class="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--trz-linea)] bg-[var(--trz-superficie)]" aria-hidden="true">
@@ -26,6 +28,18 @@
                 <clipPath id="{{ $id }}-niebla">
                     <path d="{{ \App\Support\Mountain::fogCeilingPath() }}" />
                 </clipPath>
+                {{-- Luz cálida junto a las nubes (el horizonte) y resplandor del sol --}}
+                <linearGradient id="{{ $id }}-calido" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" class="[stop-color:var(--trz-hito)]" stop-opacity="0" />
+                    <stop offset="0.14" class="[stop-color:var(--trz-hito)]" stop-opacity="0" />
+                    <stop offset="0.34" class="[stop-color:var(--trz-hito)]" stop-opacity="0.75" />
+                    <stop offset="0.6" class="[stop-color:var(--trz-hito)]" stop-opacity="0" />
+                    <stop offset="1" class="[stop-color:var(--trz-hito)]" stop-opacity="0" />
+                </linearGradient>
+                <radialGradient id="{{ $id }}-sol">
+                    <stop offset="0" class="[stop-color:var(--trz-hito)]" stop-opacity="0.55" />
+                    <stop offset="1" class="[stop-color:var(--trz-hito)]" stop-opacity="0" />
+                </radialGradient>
                 @if($view['summit'])
                     <radialGradient id="{{ $id }}-aureola">
                         <stop offset="0" class="[stop-color:var(--trz-hito)]" stop-opacity="0.5" />
@@ -33,6 +47,16 @@
                     </radialGradient>
                 @endif
             </defs>
+
+            {{-- El cielo cambia con el avance (franjas alba, mañana, día y oro: `data-sky` en la figura, ver App\Support\Mountain::sky) y el sol sube
+                 con la figura (`data-mtn-sun`: lo coloca el servidor y lo mueve el script). A propósito no hay noche ni ocaso: se llega a la cima a
+                 plena luz. Va detrás de la montaña y de la niebla, así que al principio el sol asoma entre las nubes. --}}
+            <rect x="0" y="{{ -\App\Support\Mountain::SKY }}" width="{{ \App\Support\Mountain::WIDTH }}" height="{{ \App\Support\Mountain::HEIGHT + \App\Support\Mountain::SKY }}" class="[fill:var(--trz-hilo-fondo)]" fill-opacity="0.45" />
+            <rect x="0" y="{{ -\App\Support\Mountain::SKY }}" width="{{ \App\Support\Mountain::WIDTH }}" height="{{ \App\Support\Mountain::HEIGHT + \App\Support\Mountain::SKY }}" fill="url(#{{ $id }}-calido)" class="mtn-sky-warm" />
+            <g data-mtn-sun class="mtn-live" transform="translate({{ $view['sun']['x'] }} {{ $view['sun']['y'] }})">
+                <circle r="48" fill="url(#{{ $id }}-sol)" />
+                <circle r="14" class="[fill:var(--trz-hito)]" />
+            </g>
 
             {{-- Cordillera lejana --}}
             <path d="M0 352 V262 L38 236 L78 268 L120 224 L170 262 L214 300 L262 352 Z" class="[fill:var(--trz-linea)]" fill-opacity="0.55" />
@@ -107,6 +131,21 @@
                     @endif
                     <path d="M-11 0 L0 -16 L11 0 Z" class="{{ $tent }}" stroke-width="2" stroke-linejoin="round" />
                     <path d="M-3.4 0 L0 -7.5 L3.4 0 Z" class="[fill:var(--trz-tinta)]" />
+                </g>
+            @endforeach
+
+            {{-- Logros: un banderín por logro, a la altura en que se ganó (App\Support\Achievements, colocados por Mountain::placeFlags). La marca de
+                 su corriente remata el asta: círculo azul = académico, rombo ámbar = experiencias. Como los campamentos, van encima de la niebla y
+                 el script los destapa al llegar a su altura. El texto está en la lista de abajo y en el resumen para quien no ve el dibujo. --}}
+            @foreach($view['flags'] as $flag)
+                <g data-mtn-flag="{{ $flag['key'] }}" data-y="{{ $flag['y'] }}" class="mtn-live" transform="translate({{ $flag['x'] }} {{ $flag['y'] }})">
+                    <path d="M0 0 V-15" class="[stroke:var(--trz-tinta)]" stroke-width="1.7" stroke-linecap="round" fill="none" />
+                    <circle cx="0" cy="0" r="2.2" class="[fill:var(--trz-tinta)]" />
+                    @if($flag['stream'] === 'experiencia')
+                        <path d="M0 -26 L5.8 -20.5 L0 -15 L-5.8 -20.5 Z" class="[fill:var(--trz-hito)] [stroke:var(--trz-tinta)]" stroke-width="1.4" stroke-linejoin="round" />
+                    @else
+                        <circle cx="0" cy="-20.5" r="5.2" class="[fill:var(--trz-hilo)] [stroke:var(--trz-tinta)]" stroke-width="1.4" />
+                    @endif
                 </g>
             @endforeach
 
@@ -209,6 +248,18 @@
             <p class="text-right text-sm text-[var(--trz-texto-2)]">La cima ya está a la vista.</p>
         @endif
     </figcaption>
+
+    @if($view['flags'])
+        {{-- Logros del camino: lo mismo que dicen los banderines, con palabras (el resumen para lectores de pantalla ya los nombra). --}}
+        <div class="flex flex-col gap-1.5" aria-hidden="true">
+            <p class="text-sm font-semibold text-[var(--trz-tinta)]">Logros en el camino</p>
+            <ul class="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-[var(--trz-texto-2)]">
+                @foreach($view['flags'] as $flag)
+                    <li class="inline-flex items-center gap-2"><x-stream-mark :kind="$flag['stream']" />{{ $flag['label'] }}@if($flag['period']) · {{ $flag['period'] }}@endif</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     @if($view['camps'])
         {{-- Leyenda de los campamentos (el dibujo no lleva texto). La marca repite la forma del banderín. --}}

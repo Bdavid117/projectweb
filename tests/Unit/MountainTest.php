@@ -94,9 +94,9 @@ class MountainTest extends TestCase
         }
     }
 
-    public function test_each_period_gets_its_own_pace_against_the_rhythm_the_plan_expects(): void
+    public function test_each_period_gets_its_own_pace_against_the_students_own_habitual_rhythm(): void
     {
-        // Con 10 puntos esperados por periodo: menos de 5 es a pulso; hasta 12,5 es paso firme; hasta 25, buen ritmo; más, un salto.
+        // Con un paso habitual de 10 puntos: menos de 5 es a pulso; hasta 12,5 es paso firme; hasta 25, buen ritmo; más, un salto.
         $cases = [
             [0, 'rest'], [-5, 'setback'],
             [1, 'slow'], [4, 'slow'], [5, 'steady'], [10, 'steady'], [12, 'steady'],
@@ -107,19 +107,66 @@ class MountainTest extends TestCase
         }
     }
 
-    public function test_the_first_record_is_not_taken_for_the_effort_of_a_single_period(): void
+    public function test_the_same_advance_is_slow_or_fast_depending_on_who_climbs(): void
     {
-        $this->assertSame('travel', Mountain::pace(58, true, 10.0), 'Lo acumulado hasta el primer registro no es un salto de un periodo.');
-        $this->assertSame('steady', Mountain::pace(8, true, 10.0), 'Si el primer registro es corto, sí es un periodo normal.');
-        $this->assertSame('rest', Mountain::pace(0, true, 10.0));
+        $this->assertSame('slow', Mountain::pace(4, false, 12.0), '4 puntos son poco para quien suele avanzar 12.');
+        $this->assertSame('steady', Mountain::pace(4, false, 4.0), 'Y son lo de siempre para quien suele avanzar 4: no es «paso a paso».');
+        $this->assertSame('leap', Mountain::pace(12, false, 4.0), 'Un periodo de 12 sí es un gran salto para quien avanza de a 4.');
     }
 
-    public function test_the_expected_rhythm_comes_from_the_plan_length(): void
+    public function test_without_a_habitual_rhythm_any_advance_is_steady_and_never_judged_against_a_plan(): void
     {
-        $history = [['period' => '2025-1', 'advance' => 10], ['period' => '2025-2', 'advance' => 24]];
+        $this->assertSame('steady', Mountain::pace(3, false, null));
+        $this->assertSame('steady', Mountain::pace(60, false, null));
+        $this->assertSame('rest', Mountain::pace(0, false, null));
+        $this->assertSame('setback', Mountain::pace(-2, false, null));
+    }
 
-        $this->assertSame('fast', Mountain::build($history, 10.0)['stops'][1]['pace'], '14 puntos con un plan de 10 periodos: buen ritmo.');
-        $this->assertSame('steady', Mountain::build($history, 20.0)['stops'][1]['pace'], 'El mismo avance en un plan más largo es lo esperado.');
+    public function test_the_first_record_is_what_had_piled_up_and_not_the_effort_of_a_single_period(): void
+    {
+        $this->assertSame('travel', Mountain::pace(58, true, null));
+        $this->assertSame('travel', Mountain::pace(8, true, 10.0), 'Aun corto, el primer registro es lo acumulado hasta entonces.');
+        $this->assertSame('rest', Mountain::pace(0, true, null));
+    }
+
+    public function test_the_habitual_rhythm_is_the_median_of_what_the_student_advanced_ignoring_the_first_record(): void
+    {
+        $history = fn (array $advances) => array_map(fn ($a, $i) => ['period' => '2020-'.($i + 1), 'advance' => $a], $advances, array_keys($advances));
+
+        $this->assertNull(Mountain::rhythm([]));
+        $this->assertNull(Mountain::rhythm($history([58])), 'Un solo registro es lo acumulado: no hay un paso.');
+        $this->assertNull(Mountain::rhythm($history([20, 20, 20])), 'Sin periodos con avance no hay paso habitual.');
+        $this->assertSame(5.0, Mountain::rhythm($history([30, 35])));
+        $this->assertSame(4.0, Mountain::rhythm($history([30, 33, 35, 41, 46])), 'Avances de 3, 2, 6 y 5: ordenados 2, 3, 5, 6, la mediana es (3 + 5) / 2.');
+        $this->assertSame(3.0, Mountain::rhythm($history([5, 8, 11, 40])), 'La mediana no se deja arrastrar por un solo salto grande: 3, 3 y 29 dan 3.');
+    }
+
+    public function test_the_habitual_rhythm_skips_unknown_periods_and_does_not_count_drops_as_advances(): void
+    {
+        $this->assertSame(4.0, Mountain::rhythm([
+            ['period' => '2024-1', 'advance' => 10],
+            ['period' => '2024-2', 'advance' => null],
+            ['period' => '2025-1', 'advance' => 14],
+            ['period' => '2025-2', 'advance' => 12],
+            ['period' => '2026-1', 'advance' => 16],
+        ]), 'Solo cuentan 14−10 y 16−12; el periodo desconocido se salta y la caída no suma.');
+    }
+
+    public function test_a_slow_and_steady_student_over_many_periods_is_never_told_to_go_step_by_step_or_to_leap(): void
+    {
+        // 4 puntos por periodo durante 20 periodos (un plan de 20 semestres): lo normal de esa persona.
+        $history = array_map(fn ($i) => ['period' => '2016-'.($i + 1), 'advance' => 4 * ($i + 1)], range(0, 19));
+        $paces = array_column(Mountain::build($history)['stops'], 'pace');
+
+        $this->assertSame('travel', $paces[0]);
+        $this->assertSame(['steady'], array_values(array_unique(array_slice($paces, 1))), 'Cada periodo es su paso firme: ni «paso a paso» ni «gran salto».');
+    }
+
+    public function test_the_build_measures_each_period_against_the_rhythm_of_that_history_only(): void
+    {
+        $history = [['period' => '2025-1', 'advance' => 10], ['period' => '2025-2', 'advance' => 14], ['period' => '2026-1', 'advance' => 28]];
+
+        $this->assertSame(['travel', 'slow', 'fast'], array_column(Mountain::build($history)['stops'], 'pace'), 'Con avances de 4 y 14 el paso habitual es 9: 4 es menos de la mitad (a pulso) y 14 es 1,6 veces (buen ritmo).');
     }
 
     public function test_every_stop_is_told_in_words_with_its_own_note(): void
@@ -134,7 +181,7 @@ class MountainTest extends TestCase
         ]);
 
         $this->assertSame(
-            ['+3 puntos, paso a paso', '+1 punto, paso a paso', 'Sin avance este periodo', '+12 puntos', '+30 puntos, un gran salto', 'El avance bajó 6 puntos'],
+            ['Lo acumulado hasta el primer registro: 3 %', '+1 punto, paso a paso', 'Sin avance este periodo', '+12 puntos', '+30 puntos, un gran salto', 'El avance bajó 6 puntos'],
             array_column($m['stops'], 'note'),
         );
         $this->assertSame('El avance bajó 6 puntos', $m['note'], 'La nota final es la del último periodo.');
@@ -324,7 +371,7 @@ class MountainTest extends TestCase
     public function test_the_build_carries_the_camps_and_words_them_for_whoever_cannot_see_the_drawing(): void
     {
         $history = [['period' => '2025-2', 'advance' => 43], ['period' => '2026-2', 'advance' => 58]];
-        $view = Mountain::build($history, 10, [
+        $view = Mountain::build($history, [
             ['key' => 'practica', 'state' => 'done', 'p' => 43],
             ['key' => 'trabajo', 'state' => 'current', 'p' => 58],
             ['key' => 'otra-cosa', 'state' => 'current', 'p' => 10],
@@ -334,7 +381,141 @@ class MountainTest extends TestCase
         $this->assertSame(['practica', 'trabajo'], array_column($view['camps'], 'key'), 'Lo desconocido se descarta y un hito pendiente no lleva campamento.');
         $this->assertStringContainsString('Su práctica ya concluyó; un campamento marca el 43 % del plan, lo que llevaba al empezar.', $view['summary']);
         $this->assertStringContainsString('Su trabajo de grado sigue en curso; un campamento marca el 58 % del plan, lo que llevaba al empezar.', $view['summary']);
-        $this->assertSame([], Mountain::build([], 10, [['key' => 'practica', 'state' => 'current', 'p' => 50]])['camps'], 'Sin registros no hay figura ni campamentos.');
+        $this->assertSame([], Mountain::build([], [['key' => 'practica', 'state' => 'current', 'p' => 50]])['camps'], 'Sin registros no hay figura ni campamentos.');
         $this->assertSame([], Mountain::build($history)['camps']);
+    }
+
+    public function test_flags_never_leave_the_mountain_nor_touch_the_figure_the_camps_the_base_camp_or_each_other_at_any_height(): void
+    {
+        $flags = fn (array $ps) => array_map(fn ($p, $i) => ['key' => 'f'.$i, 'label' => 'Logro '.$i, 'stream' => $i % 2 ? 'experiencia' : 'academico', 'p' => $p, 'period' => '2024-1'], $ps, array_keys($ps));
+
+        foreach (range(0, 100, 4) as $figure) {
+            foreach ([[25, 50, 75], [10, 12, 14, 16], [58, 58, 58, 58, 58, 58], [92, 90, 88, 86]] as $heights) {
+                $camps = Mountain::placeCamps([
+                    ['key' => 'practica', 'state' => 'current', 'p' => $figure],
+                    ['key' => 'trabajo', 'state' => 'done', 'p' => max(0, $figure - 20)],
+                ], $figure);
+                // Con la figura casi en la base solo puede haber un par de logros (los hitos de avance piden 25 % o más): no hay sitio para seis.
+                $heights = $figure < 12 ? array_slice($heights, 0, 2) : $heights;
+                $placed = Mountain::placeFlags($flags($heights), $figure, $camps);
+
+                $this->assertCount(count($heights), $placed);
+                $boxes = [['figura', Mountain::pointAt($figure)['x'], Mountain::pointAt($figure)['y'], Mountain::FIGURE_HALF, Mountain::FIGURE_HEIGHT], ['base', 150.0, Mountain::BASE_Y + 3.0, 16, 26]];
+
+                foreach ($camps as $camp) {
+                    $boxes[] = ['campamento '.$camp['key'], $camp['x'], $camp['y'], Mountain::CAMP_HALF, Mountain::CAMP_HEIGHT];
+                }
+
+                foreach ($placed as $flag) {
+                    $where = "banderín {$flag['key']} ({$flag['x']}, {$flag['y']}) con figura {$figure} %, alturas ".implode(',', $heights);
+                    $this->assertGreaterThanOrEqual(Mountain::edgeX('left', $flag['y']), $flag['x'] - Mountain::FLAG_HALF, "Sale por la izquierda: {$where}");
+                    $this->assertLessThanOrEqual(Mountain::edgeX('right', $flag['y']), $flag['x'] + Mountain::FLAG_HALF, "Sale por la derecha: {$where}");
+                    $this->assertGreaterThanOrEqual(Mountain::pointAt($figure)['y'] - 0.01, $flag['y'], "Queda sobre la figura y la niebla lo taparía: {$where}");
+                    $boxes[] = ['banderín '.$flag['key'], $flag['x'], $flag['y'], Mountain::FLAG_HALF, Mountain::FLAG_HEIGHT];
+                }
+
+                foreach ($boxes as $i => [$k1, $x1, $y1, $h1, $t1]) {
+                    foreach (array_slice($boxes, $i + 1) as [$k2, $x2, $y2, $h2, $t2]) {
+                        $overlap = abs($x1 - $x2) < $h1 + $h2 && ! ($y1 <= $y2 - $t2 || $y2 <= $y1 - $t1);
+                        $this->assertFalse($overlap, "Se pisan {$k1} y {$k2} con figura {$figure} %, alturas ".implode(',', $heights));
+                    }
+                }
+            }
+        }
+    }
+
+    public function test_flags_keep_clear_of_the_trail_and_prefer_their_stream_side(): void
+    {
+        $placed = Mountain::placeFlags([
+            ['key' => 'mitad', 'label' => 'Mitad del plan', 'stream' => 'academico', 'p' => 48, 'period' => '2024-2'],
+            ['key' => 'experiencia', 'label' => 'Primera experiencia validada', 'stream' => 'experiencia', 'p' => 56, 'period' => null],
+        ], 70);
+
+        $this->assertSame(['mitad', 'experiencia'], array_column($placed, 'key'));
+        $this->assertGreaterThan(Mountain::pointAt(48)['x'], $placed[0]['x'], 'Los logros académicos prefieren el lado derecho del sendero (si ahí cabe).');
+        $this->assertLessThan(Mountain::pointAt(56)['x'], $placed[1]['x'], 'Los de experiencias, el izquierdo (como la práctica).');
+        $this->assertSame(48, $placed[0]['p'], 'La altura verdadera se conserva para decirla con palabras.');
+
+        // Ningún banderín queda a menos de su holgura de un tramo del sendero, a ninguna altura.
+        foreach (range(0, 92, 2) as $p) {
+            $flag = Mountain::placeFlags([['key' => 'k', 'label' => 'L', 'stream' => 'academico', 'p' => $p, 'period' => null]], 100)[0];
+            $this->assertGreaterThan(8.0, $this->distanceToTrail($flag['x'], $flag['y']), "Con {$p} % el banderín cae sobre el sendero.");
+            $this->assertGreaterThan(8.0, $this->distanceToTrail($flag['x'], $flag['y'] - Mountain::FLAG_HEIGHT), "Con {$p} % la marca del banderín cae sobre el sendero.");
+        }
+    }
+
+    public function test_the_build_carries_the_flags_and_names_them_for_whoever_cannot_see_the_drawing(): void
+    {
+        $history = [['period' => '2025-1', 'advance' => 30], ['period' => '2025-2', 'advance' => 58]];
+        $flags = [['key' => 'cuarto', 'label' => 'Primer cuarto del plan', 'stream' => 'academico', 'p' => 25, 'period' => '2025-1']];
+
+        $view = Mountain::build($history, [], $flags);
+
+        $this->assertSame(['cuarto'], array_column($view['flags'], 'key'));
+        $this->assertStringContainsString('Logros en el camino: Primer cuarto del plan (2025-1).', $view['summary']);
+        $this->assertSame([], Mountain::build([], [], $flags)['flags'], 'Sin registros no hay figura ni banderines.');
+        $this->assertSame([], Mountain::build($history)['flags']);
+        $this->assertStringNotContainsString('Logros', Mountain::build($history)['summary']);
+    }
+
+    public function test_the_sky_warms_in_four_bands_by_percentage_and_never_falls_into_dusk_or_night(): void
+    {
+        $this->assertSame('alba', Mountain::sky(0));
+        $this->assertSame('alba', Mountain::sky(24.9));
+        $this->assertSame('manana', Mountain::sky(25));
+        $this->assertSame('dia', Mountain::sky(50));
+        $this->assertSame('oro', Mountain::sky(75));
+        $this->assertSame('oro', Mountain::sky(100), 'La cima se alcanza a plena luz, con luz dorada: no anochece.');
+        $this->assertSame(['alba', 'manana', 'dia', 'oro'], array_column(Mountain::SKY_BANDS, 1));
+        $this->assertSame('alba', Mountain::sky(-5));
+    }
+
+    public function test_the_sun_rises_with_the_advance_from_between_the_clouds_to_the_top_of_the_sky_and_never_sets(): void
+    {
+        $dawn = Mountain::sun(0);
+        $summit = Mountain::sun(100);
+
+        $this->assertSame((float) Mountain::SUN['x0'], $dawn['x']);
+        $this->assertSame((float) Mountain::SUN['y0'], $dawn['y']);
+        $this->assertSame((float) Mountain::SUN['x1'], $summit['x']);
+        $this->assertSame((float) Mountain::SUN['y1'], $summit['y']);
+        $this->assertGreaterThanOrEqual(Mountain::FOG_CEILING, $dawn['y'], 'Al amanecer asoma entre las nubes: su centro queda a la altura del borde de la niebla.');
+        $this->assertLessThanOrEqual(0, $summit['y'], 'En la cima está en lo más alto del cielo.');
+
+        $previous = INF;
+        foreach (range(0, 100, 5) as $p) {
+            $this->assertLessThanOrEqual($previous, Mountain::sun($p)['y'], "Con {$p} % el sol no puede estar más abajo que antes.");
+            $previous = Mountain::sun($p)['y'];
+        }
+
+        $this->assertSame(Mountain::sun(0), Mountain::sun(-20));
+        $this->assertSame(Mountain::sun(100), Mountain::sun(300));
+    }
+
+    public function test_the_build_reports_the_sky_and_sun_of_the_final_percentage(): void
+    {
+        $view = Mountain::build([['period' => '2025-1', 'advance' => 30], ['period' => '2025-2', 'advance' => 80]]);
+
+        $this->assertSame('oro', $view['sky']);
+        $this->assertSame(Mountain::sun(80), $view['sun']);
+        $this->assertSame('alba', Mountain::build([])['sky'], 'Sin registros se ve el alba, con el sol saliendo.');
+    }
+
+    /** Distancia mínima de un punto a la poligonal del sendero, leída del propio trazado. */
+    private function distanceToTrail(float $px, float $py): float
+    {
+        preg_match_all('/(?:M|L)(\d+) (\d+)/', Mountain::trailPath(), $m);
+        $points = array_map(null, array_map('floatval', $m[1]), array_map('floatval', $m[2]));
+        $best = INF;
+
+        for ($i = 0; $i < count($points) - 1; $i++) {
+            [$ax, $ay] = $points[$i];
+            [$bx, $by] = $points[$i + 1];
+            $length = ($bx - $ax) ** 2 + ($by - $ay) ** 2;
+            $t = max(0.0, min(1.0, (($px - $ax) * ($bx - $ax) + ($py - $ay) * ($by - $ay)) / $length));
+            $best = min($best, hypot($px - ($ax + $t * ($bx - $ax)), $py - ($ay + $t * ($by - $ay))));
+        }
+
+        return $best;
     }
 }

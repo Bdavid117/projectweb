@@ -162,11 +162,11 @@ class FrontendBehaviorTest extends TestCase
         $this->assertStringContainsString("Alpine.data('attentionList'", $js);
     }
 
-    public function test_the_map_styles_cover_expected_progress_trails_selection_and_clusters(): void
+    public function test_the_map_styles_cover_typical_progress_trails_selection_and_clusters(): void
     {
         $css = $this->css();
 
-        foreach (['.cohort-expected', '.cohort-trail', '.cohort-cluster', '.cohort-dot[data-selected]', '.cohort-dot[data-found]', '.cohort-dot[data-clustered]'] as $selector) {
+        foreach (['.cohort-typical', '.cohort-trail', '.cohort-cluster', '.cohort-dot[data-selected]', '.cohort-dot[data-found]', '.cohort-dot[data-clustered]'] as $selector) {
             $this->assertStringContainsString($selector, $css, "Falta el estilo {$selector}.");
         }
         $this->assertMatchesRegularExpression('/\.cohort-map\[data-trails\]\s+\.cohort-trail\s*\{[^}]*display:\s*block/s', $css);

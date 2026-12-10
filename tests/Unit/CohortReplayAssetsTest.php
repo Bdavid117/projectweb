@@ -37,7 +37,7 @@ class CohortReplayAssetsTest extends TestCase
     {
         $section = $this->replaySection();
 
-        foreach (["'--px'", "'--edge'", "'--e'"] as $variable) {
+        foreach (["'--px'", "'--edge'", "'--typ'"] as $variable) {
             $this->assertStringContainsString("setProperty($variable", $section);
         }
         $code = preg_replace('#^\s*//.*$#m', '', $section);
@@ -83,13 +83,13 @@ class CohortReplayAssetsTest extends TestCase
     {
         $css = $this->read('resources/css/app.css');
 
-        foreach (['--px', '--e', '--edge'] as $variable) {
+        foreach (['--px', '--typ', '--edge'] as $variable) {
             $this->assertStringContainsString("@property $variable { syntax: \"<number>\"; inherits: false;", $css);
         }
-        $this->assertMatchesRegularExpression('/\.cohort-map\[data-replay\] \.cohort-dot,\s*\.cohort-map\[data-replay\] \.cohort-expected \{\s*transition: --px 700ms/', $css);
-        $this->assertMatchesRegularExpression('/@media \(prefers-reduced-motion: reduce\) \{\s*\.cohort-map\[data-replay\] \.cohort-dot,\s*\.cohort-map\[data-replay\] \.cohort-expected \{ transition: none; \}/', $css);
+        $this->assertMatchesRegularExpression('/\.cohort-map\[data-replay\] \.cohort-dot,\s*\.cohort-map\[data-replay\] \.cohort-typical \{\s*transition: --px 700ms/', $css);
+        $this->assertMatchesRegularExpression('/@media \(prefers-reduced-motion: reduce\) \{\s*\.cohort-map\[data-replay\] \.cohort-dot,\s*\.cohort-map\[data-replay\] \.cohort-typical \{ transition: none; \}/', $css);
         $this->assertStringContainsString('.cohort-map[data-replay] .cohort-trail { display: none; }', $css, 'Los rastros comparan con el periodo anterior de HOY: no se dibujan en otro periodo.');
-        $this->assertStringContainsString('.cohort-dot[data-away] { opacity: 0; pointer-events: none; }', $css);
+        $this->assertMatchesRegularExpression('/\.cohort-dot\[data-away\],\s*\.cohort-typical\[data-away\] \{ opacity: 0; pointer-events: none; \}/', $css, 'Quien aún no tenía registro, y la raya de una cohorte sin referencia ese periodo, se desvanecen.');
         $this->assertDoesNotMatchRegularExpression('/\.cohort-dot\[data-pct="100"\]/', $css, 'El corrimiento del borde va por --edge (el modelo), no por un selector del porcentaje.');
         $this->assertStringContainsString('margin-left: calc(-11px - var(--edge, 0) * 7px)', $css);
         $this->assertStringContainsString('.cohort-range::-webkit-slider-runnable-track', $css, 'El deslizador usa los tokens (el nativo con accent-color deja la pista en blanco en el tema oscuro).');

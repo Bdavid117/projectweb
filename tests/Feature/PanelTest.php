@@ -62,7 +62,7 @@ class PanelTest extends TestCase
         // Varios tipos se combinan (Y): son botones que se pulsan o sueltan, no una opción única.
         $this->assertStringContainsString('role="group" aria-label="Tipo de estudiante"', $html);
         $this->assertStringNotContainsString('role="radiogroup" aria-label="Tipo de estudiante"', $html);
-        foreach (['Todos', 'Activos', 'En riesgo', 'Con alerta', 'En práctica', 'Trabajo de grado', 'Rezagados', 'Sin tutoría reciente', 'Intercambio'] as $label) {
+        foreach (['Todos', 'Activos', 'En riesgo', 'Con alerta', 'En práctica', 'Trabajo de grado', 'Sin tutoría reciente', 'Intercambio'] as $label) {
             $this->assertStringContainsString($label, $html);
         }
         foreach (['Acercar', 'Alejar', 'Restablecer la vista', 'Ajustar a los estudiantes visibles'] as $control) {
@@ -121,18 +121,15 @@ class PanelTest extends TestCase
         $this->assertStringContainsString('se guardan en este navegador', $html, 'Las vistas guardadas dicen dónde viven.');
     }
 
-    public function test_dots_expose_the_expected_progress_the_previous_period_and_the_last_tutorship(): void
+    public function test_dots_expose_the_previous_period_and_the_last_tutorship(): void
     {
         $this->seed(DatabaseSeeder::class);
         $this->signInSeeded(Role::Coordinacion);
 
         $html = $this->get('/panel')->getContent();
 
-        $this->assertStringContainsString('data-expected="100"', $html);
         $this->assertStringContainsString('data-prev="63"', $html);
         $this->assertStringContainsString('data-last="12/09/2026"', $html);
-        $this->assertStringContainsString('data-behind', $html);
-        $this->assertSame(5, substr_count($html, 'class="cohort-expected"'), 'Una marca de avance esperado por fila de cohorte.');
         $this->assertSame(1, substr_count($html, 'class="cohort-trail"'), 'Solo Juan tiene un periodo anterior con el cual compararse.');
     }
 
