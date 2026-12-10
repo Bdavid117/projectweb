@@ -27,10 +27,10 @@ Capturas de la aplicación real con **datos de demostración inventados** (nombr
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/capturas/panel-coordinacion-oscuro.png">
-  <img alt="Panel de Coordinación: una frase con las cifras del periodo («109 estudiantes activos, 6 con situaciones por atender»), el mapa de cohortes con un punto por estudiante según su avance del plan, filtros por tipo de estudiante y la lista «Piden atención»." src="docs/capturas/panel-coordinacion.png">
+  <img alt="Panel de Coordinación: una frase con las cifras del periodo («109 estudiantes activos, 6 con situaciones por atender»), el mapa de cohortes con un punto por estudiante según su avance del plan y la raya del avance típico de cada cohorte, filtros por tipo de estudiante (entre ellos «Por debajo de su cohorte») y la lista «Piden atención»." src="docs/capturas/panel-coordinacion.png">
 </picture>
 
-Cada punto es un estudiante, ubicado por el avance de su plan y agrupado por año de ingreso; el anillo rojo marca una alerta abierta, el punto hueco «sin tutoría reciente» y la diana quien llegó a la cima este periodo. **«Reproducir los periodos»** muestra cómo avanzó el programa, periodo por periodo (el deslizador también se maneja con el teclado y, con «reducir movimiento», no hay reproducción automática). Mientras se ve un periodo pasado no se dibujan las marcas que solo valen para hoy.
+Cada punto es un estudiante, ubicado por el avance de su plan y agrupado por año de ingreso; el anillo rojo marca una alerta abierta, el punto hueco «sin tutoría reciente» y la diana quien llegó a la cima este periodo. La raya punteada de cada fila es lo **típico de esa cohorte** (la mediana de quienes siguen activos): la aplicación no supone cuántos semestres dura el plan —10 es lo recomendado, pero muchos tardan bastantes más—, así que cada cohorte se compara consigo misma y «Por debajo de su cohorte» señala solo a quien va 15 puntos o más por debajo de lo típico (sin referencia, con menos de 5 activos, no hay raya ni señal). **«Reproducir los periodos»** muestra cómo avanzó el programa, periodo por periodo (el deslizador también se maneja con el teclado y, con «reducir movimiento», no hay reproducción automática). Mientras se ve un periodo pasado no se dibujan las marcas que solo valen para hoy.
 
 <img alt="Animación del mapa de cohortes: los puntos se desplazan desde 2020-1 hasta el periodo de hoy mientras el deslizador avanza y la frase indica el avance medio de cada periodo." src="docs/capturas/recorrido-periodos.gif" width="600">
 
@@ -38,12 +38,12 @@ Cada punto es un estudiante, ubicado por el avance de su plan y agrupado por añ
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/capturas/panel-estudiante-oscuro.png">
-  <img alt="Mi panel del estudiante: una frase con su avance del plan, su PAPA y su matrícula, y una montaña con el sendero recorrido, dos campamentos (práctica y trabajo de grado) y la figura a su altura actual, junto al hilo de su trayectoria." src="docs/capturas/panel-estudiante.png">
+  <img alt="Mi panel del estudiante: una frase con su avance del plan, su PAPA y su matrícula; una montaña con el sol saliendo entre las nubes, el sendero recorrido, dos campamentos (práctica y trabajo de grado), banderines de logros y la figura a su altura actual; el hilo de su trayectoria y la lista «Lo que sigue»." src="docs/capturas/panel-estudiante.png">
 </picture>
 
-El avance del plan es una montaña que se sube periodo por periodo, cada uno a su ritmo (a pulso, firme, rápido, gran salto, sin avance o retroceso). La práctica y el trabajo de grado son campamentos a la altura en que se empezaron, y al llegar al 100 % la figura celebra con birrete y diploma. Sin JavaScript, con «reducir movimiento» o impresa, se ve ya el estado final.
+El avance del plan es una montaña que se sube periodo por periodo, cada uno a su ritmo (a pulso, firme, rápido, gran salto, sin avance o retroceso). Ese ritmo se mide contra el **propio paso habitual de la persona** y no contra un número de semestres: hay quien completa el plan en diez periodos y quien tarda bastantes más, y ninguno va «atrasado» por eso. El cielo se aclara y se entibia con el avance y el sol sube con la figura, hasta llegar a la cima a plena luz. La práctica y el trabajo de grado son campamentos a la altura en que se empezaron; los logros (primer cuarto, mitad y tres cuartos del plan, PAPA al alza, constancia, primera experiencia validada) son banderines junto al sendero, con la forma de su corriente (círculo azul, rombo ámbar), y al llegar al 100 % la figura celebra con birrete y diploma. «Lo que sigue» resume lo que tiene por delante (trámites abiertos, fin de la práctica, trabajo de grado, lo que espera validación y cuánto del plan le falta), sin calendarios ni estimaciones de cuándo terminaría. Sin JavaScript, con «reducir movimiento» o impresa, se ve ya el estado final.
 
-<img alt="Animación de la montaña: la figura sube por el sendero en zigzag, la niebla se despeja detrás de ella y aparecen los campamentos de la práctica y del trabajo de grado." src="docs/capturas/montana.gif" width="560">
+<img alt="Animación de la montaña: el sol sale entre las nubes y sube mientras la figura asciende por el sendero en zigzag, la niebla se despeja detrás de ella y se van destapando los campamentos de la práctica y del trabajo de grado y los banderines de logros." src="docs/capturas/montana.gif" width="560">
 
 ## Pantallas
 
