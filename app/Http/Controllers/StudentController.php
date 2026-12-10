@@ -41,7 +41,7 @@ class StudentController extends Controller
             'scopedToTutor' => $user->role === Role::Profesor,
             'hasFilters' => collect($filters)->contains(fn ($value) => $value !== '' && $value !== 0),
             'tutorOptions' => User::where('role', Role::Profesor->value)->whereHas('tutorAssignments')->orderBy('name')->pluck('name', 'id'),
-            'activeCount' => Student::query()->visibleTo($user)->where('estado', 'activo')->count(),
+            'activeCount' => Student::query()->visibleTo($user)->inProgram()->count(),
         ]);
     }
 

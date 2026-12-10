@@ -20,6 +20,17 @@ class Student extends Model
      * profesor solo a quienes aceptaron su solicitud de tutoría en el periodo vigente. Único punto de verdad
      * del alcance: listados, fichas, solicitudes y experiencias pasan por aquí.
      */
+    /**
+     * Estados de quien sigue en el programa y se mide: «en riesgo» es un activo al que hay que atender, no alguien que ya salió. Una sola
+     * definición para el titular, Indicadores, el listado, el mapa y el motor de alertas; intercambio y egresado no cuentan.
+     */
+    public const IN_PROGRAM = ['activo', 'en_riesgo'];
+
+    public function scopeInProgram(Builder $query): Builder
+    {
+        return $query->whereIn('students.estado', self::IN_PROGRAM);
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         return match ($user->role) {

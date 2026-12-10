@@ -1,6 +1,14 @@
 @php
     $h = $headline;
     $n = fn (int $count, string $one, string $many) => $count.' '.($count === 1 ? $one : $many);
+    // La distribución del PAPA es de quienes tienen registro del periodo vigente; quien no lo tiene aún se dice aparte.
+    $recorded = $h['recorded'] ?? 0;
+    $unrecorded = $h['unrecorded'] ?? 0;
+    $papaScope = match (true) {
+        $unrecorded === 0 || $termLabel === 'sin periodo' => '',
+        $recorded === 0 => ' Ningún estudiante tiene todavía registro de '.$termLabel.'.',
+        default => ' '.($recorded === 1 ? 'Es el estudiante' : 'Son los '.$recorded.' estudiantes').' con registro de '.$termLabel.'; '.$unrecorded.' más no '.($unrecorded === 1 ? 'lo tiene' : 'lo tienen').' todavía y no '.($unrecorded === 1 ? 'entra' : 'entran').' aquí.',
+    };
 @endphp
 
 <x-layouts.app :user="$user" :nav-groups="$navGroups" title="Indicadores del programa · Trayectoria Estudiantil">
@@ -13,7 +21,7 @@
         </x-frase>
 
         <div class="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-2">
-            <x-section title="Distribución del PAPA" :note="'Número de estudiantes por rango. '.($papaUnit === 1 ? 'Cada punto es un estudiante.' : 'Cada punto equivale a '.$papaUnit.' estudiantes.')">
+            <x-section title="Distribución del PAPA" :note="'Número de estudiantes por rango.'.$papaScope.' '.($papaUnit === 1 ? 'Cada punto es un estudiante.' : 'Cada punto equivale a '.$papaUnit.' estudiantes.')">
                 @php($lowCount = $papaHistogram[0]['count'] + ($papaHistogram[1]['count'] ?? 0))
                 <ul class="flex flex-col gap-4">
                     @foreach($papaHistogram as $bar)

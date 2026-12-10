@@ -9,6 +9,14 @@
         $isProfessor => $summits === 1 ? 'Uno de sus tutorados llegó a la cima este periodo: completó el plan de estudios.' : $summits.' de sus tutorados llegaron a la cima este periodo: completaron el plan de estudios.',
         default => $summits === 1 ? 'Un estudiante llegó a la cima este periodo: completó el plan de estudios.' : $summits.' estudiantes llegaron a la cima este periodo: completaron el plan de estudios.',
     };
+    // A quiénes alcanza el mapa y los promedios (los que tienen registro del periodo vigente) y a quiénes no.
+    $recorded = $h['recorded'] ?? 0;
+    $unrecorded = $h['unrecorded'] ?? 0;
+    $coverage = match (true) {
+        $unrecorded === 0 || $h['term'] === 'sin periodo' => null,
+        $recorded === 0 => 'Todavía ningún estudiante tiene registro de '.$h['term'].': por eso el mapa y los promedios están vacíos. '.($unrecorded === 1 ? 'El estudiante sigue' : 'Los '.$unrecorded.' estudiantes siguen').' en el',
+        default => 'El mapa y los promedios son '.($recorded === 1 ? 'del estudiante' : 'de los '.$recorded.' estudiantes').' con registro de '.$h['term'].'; '.$unrecorded.' más no '.($unrecorded === 1 ? 'lo tiene' : 'lo tienen').' todavía (su último registro es de otro periodo o aún no se carga su PAPA) y '.($unrecorded === 1 ? 'sigue' : 'siguen').' en el',
+    };
     $tenths = $h['papaDelta'] === null ? null : (int) round(abs($h['papaDelta']) * 10);
     $delta = match (true) {
         $tenths === null => null,
@@ -34,6 +42,9 @@
                                 {{ $isProfessor ? 'Su PAPA medio es' : 'El PAPA medio es' }} {{ $h['papa'] }}@if($delta), {{ $delta }},@endif
                                 y el avance medio del plan es {{ $h['advance'] }} %.@if($isProfessor) Solo ve a quienes aceptaron su solicitud de tutoría.@endif
                             </p>
+                        @endif
+                        @if($coverage)
+                            <p class="max-w-[62ch] text-base leading-[1.45] text-[var(--trz-texto-2)]">{{ $coverage }} <a href="{{ route('students.index') }}" class="font-semibold text-[var(--trz-hilo-texto)] underline underline-offset-4 hover:text-[var(--trz-tinta)]">listado de estudiantes</a>.</p>
                         @endif
                         @if($summitText)
                             <p class="max-w-[62ch] text-lg leading-[1.45] text-[var(--trz-texto-2)]"><a href="{{ route('panel.index', ['tipo' => 'cima']) }}#fin-del-mapa" class="font-semibold text-[var(--trz-hilo-texto)] underline underline-offset-4 hover:text-[var(--trz-tinta)]">{{ $summitText }}</a></p>

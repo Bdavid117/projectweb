@@ -27,7 +27,7 @@ class StudentIndexTest extends TestCase
         $response->assertOk();
         $response->assertSee('Ruiz Salazar, Andrés');
         $response->assertSee('Valencia Toro, Ana');
-        $response->assertSee('6 estudiantes activos en el programa');
+        $response->assertSee('7 estudiantes activos en el programa');
         $response->assertSee('Mostrando 1–8 de 8 estudiantes');
         $response->assertSee('En riesgo');
         $response->assertSee('Intercambio');

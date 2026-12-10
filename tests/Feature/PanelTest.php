@@ -23,7 +23,7 @@ class PanelTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Periodo 2026-2, con datos al');
-        $response->assertSee('6 estudiantes activos, 3 con situaciones por atender.');
+        $response->assertSee('7 estudiantes activos, 3 con situaciones por atender.');
         $response->assertSee('El PAPA medio es 3,7');
         $response->assertSee('3 décimas menos que el periodo anterior');
         $response->assertSee('el avance medio del plan es 44 %');

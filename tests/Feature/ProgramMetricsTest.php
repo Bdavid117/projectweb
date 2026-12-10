@@ -38,7 +38,7 @@ class ProgramMetricsTest extends TestCase
         $headline = (new ProgramMetrics)->panel()['headline'];
 
         $this->assertFalse($headline['scoped']);
-        $this->assertSame(6, $headline['active']);
+        $this->assertSame(7, $headline['active'], 'Seis activos y uno en riesgo; el de intercambio no cuenta.');
         $this->assertSame('2026-2', $headline['term']);
         $this->assertSame('3,7', $headline['papa']);
         $this->assertSame(-0.3, $headline['papaDelta']);
@@ -315,7 +315,7 @@ class ProgramMetricsTest extends TestCase
 
         $data = (new ProgramMetrics)->indicators();
 
-        $this->assertSame(['active' => 6, 'internships' => 1, 'theses' => 1, 'filed' => 2, 'pending' => 2], $data['headline']);
+        $this->assertSame(['active' => 7, 'internships' => 1, 'theses' => 1, 'filed' => 2, 'pending' => 2, 'recorded' => 8, 'unrecorded' => 0], $data['headline'], 'Los 8 estudiantes de la demostración tienen registro del periodo vigente: nadie queda fuera de las cifras.');
 
         $histogram = collect($data['papaHistogram']);
         $this->assertSame(['Menos de 3,0', '3,0 a 3,3', '3,3 a 3,6', '3,6 a 4,0', '4,0 a 4,3', 'Más de 4,3'], $histogram->pluck('range')->all());
@@ -324,7 +324,7 @@ class ProgramMetricsTest extends TestCase
 
         $participation = collect($data['participation']);
         $this->assertCount(4, $participation);
-        $this->assertSame('1 · 17%', $participation->first()['value']);
+        $this->assertSame('1 · 14%', $participation->first()['value'], 'Uno de los 7 estudiantes que siguen en el programa.');
         $this->assertSame(1, $participation->first()['count']);
 
         $byType = collect($data['requestsByType'])->keyBy('type');

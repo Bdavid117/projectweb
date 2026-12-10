@@ -6,6 +6,7 @@ use App\Models\AcademicRecord;
 use App\Models\AcademicTerm;
 use App\Models\Alert;
 use App\Models\CommitteeRequest;
+use App\Models\Student;
 use App\Models\TutorAssignment;
 use App\Models\Tutorship;
 
@@ -26,7 +27,7 @@ class AlertRules
 
         $rules = collect(config('program.alert_rules'))->filter(fn ($rule) => $rule['activa'] ?? true);
         $records = AcademicRecord::where('term_id', $term->id)
-            ->whereHas('student', fn ($q) => $q->whereIn('estado', ['activo', 'en_riesgo']))
+            ->whereHas('student', fn ($q) => $q->whereIn('estado', Student::IN_PROGRAM))
             ->with('student.user')->get();
         $previous = AcademicRecord::previousFor($records->pluck('student_id')->all(), $term);
 

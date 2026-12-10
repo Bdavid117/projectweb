@@ -20,7 +20,7 @@ class IndicatorTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Indicadores del programa');
-        $response->assertSee('De 6 estudiantes activos, 1 está en práctica y 1 desarrolla su trabajo de grado.');
+        $response->assertSee('De 7 estudiantes activos, 1 está en práctica y 1 desarrolla su trabajo de grado.');
         $response->assertSee('Este periodo se radicaron 2 solicitudes y 2 siguen sin decisión.');
         $response->assertSee('Cancelación de asignatura');
         $response->assertSee('Distribución del PAPA');
