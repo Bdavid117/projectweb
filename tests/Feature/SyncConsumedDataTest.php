@@ -227,6 +227,100 @@ class SyncConsumedDataTest extends TestCase
         $this->assertSame(1, SyncLogRow::count());
     }
 
+    // --- cuánto tiempo se conserva el detalle ---------------------------------------------------------------------
+
+    /** Una corrida completa del periodo de hoy, hecha en la fecha dada. */
+    private function runOn(string $date, ?AcademicTerm $period = null): SyncLog
+    {
+        Carbon::setTestNow($date);
+
+        return app(AcademicSync::class)->run(period: $period);
+    }
+
+    public function test_the_detail_of_old_runs_of_a_period_is_pruned_when_a_newer_run_saves_data_but_the_run_itself_stays(): void
+    {
+        $student = $this->makeStudent('3030123');
+        $this->api(['2026_2' => [$this->row($student->documento)]]);
+
+        $old = $this->runOn('2026-09-20 10:00:00');
+        $this->assertSame(1, SyncLogRow::where('sync_log_id', $old->id)->count());
+
+        $recent = $this->runOn('2026-10-25 10:00:00');
+        $this->assertSame(0, SyncLogRow::where('sync_log_id', $old->id)->count(), 'Tenía 36 días: pasó de los 30.');
+        $this->assertSame(1, SyncLogRow::where('sync_log_id', $recent->id)->count());
+
+        $new = $this->runOn('2026-11-20 10:00:00');
+        $this->assertSame(1, SyncLogRow::where('sync_log_id', $recent->id)->count(), 'Tenía 26 días: sigue dentro de la ventana.');
+        $this->assertSame(1, SyncLogRow::where('sync_log_id', $new->id)->count());
+        $this->assertSame(3, SyncLog::count(), 'El registro de cada corrida se conserva siempre: solo se depura su detalle.');
+        $this->assertSame(3, SyncLog::whereNotNull('ejecutado_en')->count());
+    }
+
+    public function test_the_window_comes_from_the_configuration(): void
+    {
+        config(['program.sync_detail_days' => 90]);
+        $student = $this->makeStudent('3030123');
+        $this->api(['2026_2' => [$this->row($student->documento)]]);
+
+        $old = $this->runOn('2026-09-20 10:00:00');
+        $this->runOn('2026-11-20 10:00:00');
+
+        $this->assertSame(1, SyncLogRow::where('sync_log_id', $old->id)->count(), 'Con 90 días, uno de 61 se conserva.');
+
+        config(['program.sync_detail_days' => 30]);
+        $this->runOn('2026-11-21 10:00:00');
+        $this->assertSame(0, SyncLogRow::where('sync_log_id', $old->id)->count());
+    }
+
+    public function test_pruning_only_touches_the_period_of_the_run_that_just_saved(): void
+    {
+        $student = $this->makeStudent('3030123');
+        $this->api(['2026_1' => [$this->row($student->documento)], '2026_2' => [$this->row($student->documento)]]);
+
+        $otherPeriod = $this->runOn('2026-09-20 10:00:00', period: $this->t261);
+        $this->runOn('2026-11-20 10:00:00');
+
+        $this->assertSame(1, SyncLogRow::where('sync_log_id', $otherPeriod->id)->count(), 'El detalle de 2026-1 no se toca al sincronizar 2026-2.');
+    }
+
+    public function test_a_dry_run_a_failed_run_and_a_single_student_run_never_prune(): void
+    {
+        $student = $this->makeStudent('3030123');
+        $this->makeStudent('3030124');
+        $this->api(['2026_2' => [$this->row($student->documento)]]);
+        $old = $this->runOn('2026-09-20 10:00:00');
+        $oldRows = fn () => SyncLogRow::where('sync_log_id', $old->id)->count();
+
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        app(AcademicSync::class)->run(dryRun: true);
+        $this->assertSame(1, $oldRows(), 'Una simulación no guarda nada, tampoco borra.');
+
+        $this->api(['2026_2' => []]);
+        $failed = app(AcademicSync::class)->run();
+        $this->assertSame('error', $failed->estado);
+        $this->assertSame(1, $oldRows(), 'Una racha de errores (la API caída varias noches) no deja filas y nunca borra el último detalle bueno.');
+
+        $this->api(['2026_2' => [$this->row($student->documento)]]);
+        app(AcademicSync::class)->run($student);
+        $this->assertSame(1, $oldRows(), 'Una corrida de un solo estudiante guarda una fila: no debe borrar el detalle de todos.');
+
+        app(AcademicSync::class)->run();
+        $this->assertSame(0, $oldRows(), 'Una corrida completa sí depura.');
+    }
+
+    public function test_a_pruned_run_explains_why_it_has_no_data_and_does_not_offer_to_open_it(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $student = $this->makeStudent('3030123');
+        $this->api(['2026_2' => [$this->row($student->documento)]]);
+        $old = $this->runOn('2026-09-20 10:00:00');
+        $this->runOn('2026-11-20 10:00:00');
+        $this->signInSeeded(Role::Coordinacion);
+
+        $this->get("/admin/sincronizaciones/{$old->id}")->assertOk()->assertSee('no guardó los datos')->assertSee('de más de 30 días');
+        $this->assertStringNotContainsString("/admin/sincronizaciones/{$old->id}\"", $this->get('/admin/sincronizaciones')->getContent(), 'El listado no ofrece «Ver datos» de una corrida sin filas.');
+    }
+
     // --- la pantalla -----------------------------------------------------------------------------------------
 
     /** Una corrida con una fila de cada clase, sobre los estudiantes de demostración. */

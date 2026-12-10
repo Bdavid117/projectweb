@@ -100,7 +100,10 @@ class SincronizarHistoria extends Command
         $this->line(sprintf('Periodos con datos: %d · con error: %d · sin datos en la API: %d', $withData, $failed, count($logs) - $withData - $failed));
 
         if ($withData + $failed === 0) {
-            $this->warn('La API no tiene datos de ningún periodo.');
+            // No es un éxito: nada se sincronizó. Con código de salida 0 un guion o el cron lo darían por bueno sin que nadie lo note.
+            $this->error('La API no tiene datos de ningún periodo.');
+
+            return self::FAILURE;
         }
 
         return $failed > 0 ? self::FAILURE : self::SUCCESS;

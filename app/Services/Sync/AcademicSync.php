@@ -98,9 +98,9 @@ class AcademicSync
         $log->mensaje_error = $message;
 
         if (! $dryRun) {
-            DB::transaction(function () use ($log, $consumed) {
+            DB::transaction(function () use ($log, $consumed, $only) {
                 $log->save();
-                $this->keep($log, $consumed);
+                $this->keep($log, $consumed, $only);
             });
         }
 
@@ -112,11 +112,32 @@ class AcademicSync
      *
      * @param  list<array<string, mixed>>  $consumed
      */
-    private function keep(SyncLog $log, array $consumed): void
+    private function keep(SyncLog $log, array $consumed, ?Student $only = null): void
     {
         foreach (array_chunk($consumed, 500) as $chunk) {
             SyncLogRow::insert(array_map(fn (array $row) => ['sync_log_id' => $log->id] + $row, $chunk));
         }
+
+        // Una corrida de un solo estudiante guarda una fila: no debe borrar el detalle de las corridas de todos los estudiantes.
+        if ($consumed !== [] && $only === null) {
+            $this->prune($log);
+        }
+    }
+
+    /**
+     * Borra el detalle (`sync_log_rows`) de las corridas del mismo periodo que tienen más de `program.sync_detail_days` días, para que la tabla no
+     * crezca sin límite (cada corrida guarda una fila por documento de la API). Solo se poda cuando una corrida NUEVA guarda datos: una racha de
+     * errores (la API caída varias noches) no deja filas y por eso nunca borra el último detalle bueno. El registro de la corrida (`sync_logs`) no se toca.
+     */
+    private function prune(SyncLog $log): void
+    {
+        if ($log->term_id === null) {
+            return;
+        }
+
+        $limit = now()->subDays(max(1, (int) config('program.sync_detail_days')));
+
+        SyncLogRow::whereIn('sync_log_id', SyncLog::where('term_id', $log->term_id)->where('id', '!=', $log->id)->where('ejecutado_en', '<', $limit)->select('id'))->delete();
     }
 
     /**

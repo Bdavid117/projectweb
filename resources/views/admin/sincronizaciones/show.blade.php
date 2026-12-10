@@ -9,7 +9,7 @@
         </x-page-header>
 
         @if($total === 0)
-            <x-empty-state kind="cargas" title="Esta corrida no guardó los datos que recibió." text="Las sincronizaciones que fallaron antes de recibir datos, y las anteriores a esta pantalla, no tienen filas que mostrar." />
+            <x-empty-state kind="cargas" title="Esta corrida no guardó los datos que recibió." :text="'Las sincronizaciones que fallaron antes de recibir datos, las anteriores a esta pantalla y las de más de '.(int) config('program.sync_detail_days').' días (el detalle se depura al guardar una corrida nueva del mismo periodo) no tienen filas que mostrar.'" />
         @else
             <div class="flex flex-col gap-3">
                 <x-frase>La API entregó {{ $total }} {{ $total === 1 ? 'fila' : 'filas' }}{{ $log['term'] ? ' del periodo '.$log['term'] : '' }}.</x-frase>

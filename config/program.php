@@ -27,6 +27,10 @@ return [
     'export_pdf_max_rows' => 600,
     // Planes (COD_PLAN del reporte institucional) que se aceptan en la carga de estudiantes, separados por comas en PROGRAM_PLAN_CODES. Vacío:
     // se acepta cualquiera. Útil porque el reporte puede traer a toda la facultad.
+    // Días que se conserva el detalle de lo que la API entregó en una corrida (`sync_log_rows`: una fila por documento, unas 220 por periodo con la API
+    // real). Pasado ese tiempo, al guardarse una corrida nueva con datos del mismo periodo se borra el detalle de las anteriores; el registro de la
+    // corrida (`sync_logs`: fecha, estado y mensaje) se conserva siempre. PROPUESTA del desarrollo.
+    'sync_detail_days' => 30,
     'import_plan_codes' => array_values(array_filter(array_map('trim', explode(',', (string) env('PROGRAM_PLAN_CODES', ''))))),
     // Cuántos rechazos se guardan en el detalle de una carga; el conteo total siempre es exacto.
     'import_max_logged_rejections' => 500,

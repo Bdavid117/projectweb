@@ -355,6 +355,19 @@ class AcademicSyncPeriodTest extends TestCase
         $this->assertSame(2, AcademicRecord::count());
     }
 
+    public function test_the_command_fails_when_the_api_has_no_data_for_any_period_even_when_only_simulating(): void
+    {
+        $this->makeStudent('3030123');
+        $this->api([]);
+
+        $this->artisan('academico:sincronizar', ['--todos' => true])
+            ->expectsOutputToContain('La API no tiene datos de ningún periodo.')
+            ->assertExitCode(1);
+        $this->artisan('academico:sincronizar', ['--todos' => true, '--simular' => true])->assertExitCode(1);
+
+        $this->assertSame(0, SyncLog::count(), 'Los periodos sin datos no dejan registro.');
+    }
+
     // --- pantalla ------------------------------------------------------------------------------------------
 
     public function test_the_screen_offers_the_period_choice_only_when_the_address_has_the_marker(): void
