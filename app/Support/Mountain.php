@@ -77,6 +77,23 @@ class Mountain
     /** Cuánto se separa un campamento del sendero (a un lado o, si no cabe, un poco más allá). */
     private const CAMP_REACH = 32;
 
+    /** Banderines de logro: mitad del ancho y alto, hasta qué avance se colocan, separación del sendero y holgura mínima con él. */
+    public const FLAG_HALF = 7;
+
+    public const FLAG_HEIGHT = 27;
+
+    public const FLAG_MAX = 92;
+
+    private const FLAG_REACH = 26;
+
+    private const FLAG_CLEARANCE = 12;
+
+    /** La luz del día por franjas de avance: [desde qué %, nombre]. Las franjas se leen en CSS por `data-sky`. */
+    public const SKY_BANDS = [[0, 'alba'], [25, 'manana'], [50, 'dia'], [75, 'oro']];
+
+    /** El sol sale (x0, y0) entre las nubes y termina (x1, y1) en lo alto del cielo. */
+    public const SUN = ['x0' => 64, 'x1' => 468, 'y0' => 110, 'y1' => -4];
+
     /** El `viewBox` del SVG, con el aire de arriba. */
     public static function viewBox(): string
     {
@@ -281,12 +298,10 @@ class Mountain
         return $placed;
     }
 
-    /** ¿Cabe un campamento con la base en (x, y)? Dentro de la silueta (arriba y abajo) y sin tocar nada de lo ya colocado. */
-    private static function campFits(float $x, float $y, array $taken): bool
+    /** ¿Cabe algo de ese tamaño con la base en (x, y)? Dentro de la silueta (arriba y abajo) y sin tocar nada de lo ya colocado. */
+    private static function campFits(float $x, float $y, array $taken, int $half = self::CAMP_HALF, int $height = self::CAMP_HEIGHT): bool
     {
-        $half = self::CAMP_HALF;
-
-        foreach ([$y, $y - self::CAMP_HEIGHT * 0.7] as $level) {
+        foreach ([$y, $y - $height * 0.7] as $level) {
             if ($x - $half < self::edgeX('left', $level) + 2 || $x + $half > self::edgeX('right', $level) - 2) {
                 return false;
             }
@@ -294,7 +309,7 @@ class Mountain
 
         foreach ($taken as $other) {
             $apartX = abs($x - $other['x']) >= $half + $other['half'] + 2;
-            $apartY = $y <= $other['y'] - $other['height'] - 2 || $y - self::CAMP_HEIGHT >= $other['y'] + 2;
+            $apartY = $y <= $other['y'] - $other['height'] - 2 || $y - $height >= $other['y'] + 2;
 
             if (! $apartX && ! $apartY) {
                 return false;
@@ -305,37 +320,168 @@ class Mountain
     }
 
     /**
+     * Banderines de logro (ver Achievements): uno por logro, a la altura (avance) en que se ganó, al lado del sendero y sin pisar el sendero,
+     * la figura, el campamento base ni los campamentos. Los académicos prefieren el lado derecho y los de experiencias el izquierdo (como el
+     * trabajo de grado y la práctica). Nunca por encima de la figura (la niebla lo taparía) ni de FLAG_MAX. Si en su altura no cabe, baja de
+     * a poco: es solo geometría, la altura verdadera de cada logro sigue dicha en `p`.
+     *
+     * @param  list<array{key: string, label: string, stream: string, p: int, period: string|null}>  $flags
+     * @param  list<array{x: float, y: float}>  $camps  ya colocados
+     * @return list<array{key: string, label: string, stream: string, p: int, period: string|null, x: float, y: float}>
+     */
+    public static function placeFlags(array $flags, int $figureP, array $camps = []): array
+    {
+        $figure = self::pointAt($figureP);
+        $taken = [
+            ['x' => $figure['x'], 'y' => $figure['y'], 'half' => self::FIGURE_HALF, 'height' => self::FIGURE_HEIGHT],
+            ['x' => 150.0, 'y' => (float) self::BASE_Y + 3, 'half' => 16, 'height' => 26],
+        ];
+
+        foreach ($camps as $camp) {
+            $taken[] = ['x' => $camp['x'], 'y' => $camp['y'], 'half' => self::CAMP_HALF, 'height' => self::CAMP_HEIGHT];
+        }
+
+        $placed = [];
+
+        foreach ($flags as $flag) {
+            $top = (int) min(self::FLAG_MAX, $figureP);
+            $p = (int) max(0, min($top, $flag['p']));
+            $reach = self::FLAG_REACH;
+            $offsets = $flag['stream'] === 'experiencia' ? [-$reach, $reach, -2 * $reach, 2 * $reach] : [$reach, -$reach, 2 * $reach, -2 * $reach];
+            $spot = null;
+
+            // Primero a su altura y, si ahí no cabe, de a poco más abajo; solo si ni así (casi al pie), un poco más arriba, sin pasar de la figura.
+            $levels = [];
+
+            for ($q = $p; $q >= 0; $q -= 2) {
+                $levels[] = $q;
+            }
+
+            for ($q = $p + 2; $q <= $top; $q += 2) {
+                $levels[] = $q;
+            }
+
+            foreach ($levels as $q) {
+                $trail = self::pointAt($q);
+
+                foreach ($offsets as $dx) {
+                    $x = $trail['x'] + $dx;
+
+                    if (self::campFits($x, $trail['y'], $taken, self::FLAG_HALF, self::FLAG_HEIGHT) && self::awayFromTrail($x, $trail['y'])) {
+                        $spot = ['x' => round($x, 1), 'y' => $trail['y']];
+                        break 2;
+                    }
+                }
+            }
+
+            // Sin sitio en ningún nivel (solo con la figura casi en la base): a la izquierda del campamento base, donde no hay sendero.
+            if ($spot === null) {
+                $x = 123.0;
+
+                while (! self::campFits($x, (float) self::BASE_Y, $taken, self::FLAG_HALF, self::FLAG_HEIGHT) && $x > self::FLAG_HALF) {
+                    $x -= self::FLAG_HALF * 2 + 2;
+                }
+
+                $spot = ['x' => $x, 'y' => (float) self::BASE_Y];
+            }
+
+            $taken[] = ['x' => $spot['x'], 'y' => $spot['y'], 'half' => self::FLAG_HALF, 'height' => self::FLAG_HEIGHT];
+            $placed[] = $flag + ['x' => $spot['x'], 'y' => $spot['y']];
+        }
+
+        return $placed;
+    }
+
+    /** ¿El pie y la mitad del asta de un banderín en (x, y) quedan lejos de todo tramo del sendero (y de sus paradas)? */
+    private static function awayFromTrail(float $x, float $y): bool
+    {
+        foreach ([[$x, $y], [$x, $y - self::FLAG_HEIGHT / 2], [$x, $y - self::FLAG_HEIGHT]] as [$px, $py]) {
+            for ($i = 0; $i < count(self::TRAIL) - 1; $i++) {
+                if (self::distanceToSegment($px, $py, self::TRAIL[$i], self::TRAIL[$i + 1]) < self::FLAG_CLEARANCE) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /** Distancia de un punto a un segmento. */
+    private static function distanceToSegment(float $px, float $py, array $a, array $b): float
+    {
+        [$ax, $ay] = $a;
+        [$bx, $by] = $b;
+        $length = ($bx - $ax) ** 2 + ($by - $ay) ** 2;
+        $t = $length === 0 ? 0.0 : max(0.0, min(1.0, (($px - $ax) * ($bx - $ax) + ($py - $ay) * ($by - $ay)) / $length));
+
+        return hypot($px - ($ax + $t * ($bx - $ax)), $py - ($ay + $t * ($by - $ay)));
+    }
+
+    /**
+     * La luz del día según el avance, en cuatro franjas (alba, mañana, día y oro): el cielo se aclara y entibia a medida que se sube. A
+     * propósito NO termina en noche ni en ocaso, que se leerían como «se hace tarde»: la cima se alcanza a plena luz, con luz dorada. Depende
+     * solo del porcentaje, nunca de cuántos periodos llevó llegar.
+     */
+    public static function sky(float $percent): string
+    {
+        $key = self::SKY_BANDS[0][1];
+
+        foreach (self::SKY_BANDS as [$from, $name]) {
+            if ($percent >= $from) {
+                $key = $name;
+            }
+        }
+
+        return $key;
+    }
+
+    /**
+     * Dónde está el sol: sale entre las nubes de la izquierda y sube con el avance (rápido al principio, más despacio al final) hasta lo
+     * más alto del cielo. Mismas fórmulas en el script (`config.sun`), que lo mueve mientras la figura sube.
+     *
+     * @return array{x: float, y: float}
+     */
+    public static function sun(float $percent): array
+    {
+        $t = max(0.0, min(100.0, $percent)) / 100;
+
+        return [
+            'x' => round(self::SUN['x0'] + (self::SUN['x1'] - self::SUN['x0']) * $t, 1),
+            'y' => round(self::SUN['y0'] + (self::SUN['y1'] - self::SUN['y0']) * sin($t * M_PI / 2), 1),
+        ];
+    }
+
+    /**
      * Modelo de la vista a partir del historial por periodo, del más antiguo al más reciente: [['period' => '2026-1', 'advance' => 58], …].
      * Un avance nulo es «desconocido» y se omite (no es 0). La posición final es la del último periodo conocido, la misma cifra que
      * dice la frase del panel; si el avance bajó (cambio de plan, recálculo) la figura baja, no se oculta con un máximo acumulado.
      *
-     * Cada parada lleva su `pace` (ver pace()) y el `note` con que se cuenta: es lo que hace que cada periodo se recorra distinto.
-     * `$expected` es el avance que el plan espera por periodo (100 / semestres del plan). `$camps` son los campamentos (práctica y trabajo de
-     * grado) con el avance que tenía el estudiante al empezarlos; sin ningún registro no hay figura y por eso tampoco campamentos.
+     * Cada parada lleva su `pace` (ver pace()) y el `note` con que se cuenta: es lo que hace que cada periodo se recorra distinto. El ritmo se
+     * mide contra el PROPIO paso habitual del estudiante (rhythm()), nunca contra una duración del plan: hay quien termina en diez semestres y
+     * quien tarda bastantes más, y ninguno va «atrasado» por eso. `$camps` son los campamentos (práctica y trabajo de grado) con el avance que
+     * tenía el estudiante al empezarlos y `$flags` sus logros (ver Achievements); sin ningún registro no hay figura y por eso tampoco ninguno.
      *
      * @param  list<array{period: string, advance: int|float|null}>  $history
      * @param  list<array{key: string, state: string, p: int}>  $camps
+     * @param  list<array{key: string, label: string, stream: string, p: int, period: string|null}>  $flags
      * @return array<string, mixed>
      */
-    public static function build(array $history, float $expected = 10.0, array $camps = []): array
+    public static function build(array $history, array $camps = [], array $flags = []): array
     {
+        $habitual = self::rhythm($history);
         $stops = [];
         $previous = 0;
 
-        foreach ($history as $row) {
-            if (($row['advance'] ?? null) === null) {
-                continue;
-            }
-
-            $p = (int) max(0, min(100, round((float) $row['advance'])));
+        foreach (self::known($history) as $row) {
+            $p = $row['p'];
             $point = self::pointAt($p);
 
             $change = $p - $previous;
-            $pace = self::pace($change, $stops === [], $expected);
+            $pace = self::pace($change, $stops === [], $habitual);
 
             $stops[] = [
                 'p' => $p,
-                'label' => (string) $row['period'],
+                'label' => $row['label'],
                 'change' => $change,
                 'pace' => $pace,
                 'note' => self::note($pace, $change, $p),
@@ -350,6 +496,7 @@ class Mountain
         $point = self::pointAt($percent ?? 0);
         $summit = $percent !== null && $percent >= 100;
         $camps = $percent === null ? [] : self::placeCamps($camps, $percent);
+        $flags = $percent === null ? [] : self::placeFlags($flags, $percent, $camps);
 
         return [
             'percent' => $percent,
@@ -362,19 +509,72 @@ class Mountain
             'fogY' => self::fogY($percent ?? 0),
             'trail' => self::trailPath(),
             'camps' => $camps,
-            'summary' => self::summary($stops, $camps),
+            'flags' => $flags,
+            'sky' => self::sky($percent ?? 0),
+            'sun' => self::sun($percent ?? 0),
+            'summary' => self::summary($stops, $camps, $flags),
         ];
     }
 
     /**
-     * Cómo se recorre un periodo, según cuánto avanzó respecto al ritmo que el plan espera por periodo (`$expected` puntos):
+     * Los periodos con avance conocido, ya normalizados (entero entre 0 y 100) y con su etiqueta.
+     *
+     * @param  list<array{period: string, advance: int|float|null}>  $history
+     * @return list<array{p: int, label: string}>
+     */
+    private static function known(array $history): array
+    {
+        $known = [];
+
+        foreach ($history as $row) {
+            if (($row['advance'] ?? null) === null) {
+                continue;
+            }
+
+            $known[] = ['p' => (int) max(0, min(100, round((float) $row['advance']))), 'label' => (string) $row['period']];
+        }
+
+        return $known;
+    }
+
+    /**
+     * El paso habitual del estudiante: la mediana de lo que avanzó en los periodos en que avanzó, sin contar el primer registro (es lo
+     * acumulado hasta entonces, no lo de un periodo). Es la vara con que se cuenta cada periodo: se compara a la persona con su propio
+     * recorrido, no con un plan de N semestres. Sin ningún periodo con avance (o con uno solo registro) no hay paso habitual: null.
+     *
+     * @param  list<array{period: string, advance: int|float|null}>  $history
+     */
+    public static function rhythm(array $history): ?float
+    {
+        $gains = [];
+        $previous = null;
+
+        foreach (self::known($history) as $row) {
+            if ($previous !== null && $row['p'] > $previous) {
+                $gains[] = $row['p'] - $previous;
+            }
+            $previous = $row['p'];
+        }
+
+        if ($gains === []) {
+            return null;
+        }
+
+        sort($gains);
+        $middle = intdiv(count($gains), 2);
+
+        return count($gains) % 2 === 1 ? (float) $gains[$middle] : ($gains[$middle - 1] + $gains[$middle]) / 2;
+    }
+
+    /**
+     * Cómo se recorre un periodo, según cuánto avanzó respecto al paso habitual de ESA persona (`$habitual`, ver rhythm()):
      *  - `rest`: no hubo avance; `setback`: el avance bajó (recálculo, cambio de plan).
-     *  - `slow`: menos de la mitad de lo esperado (a pulso, paso a paso); `steady`: hasta 1,25 veces lo esperado (paso firme);
-     *    `fast`: hasta 2,5 veces (buen ritmo); `leap`: más que eso (un gran salto).
-     *  - `travel`: solo para el primer registro cuando ya trae mucho: es lo acumulado hasta ese periodo, no el esfuerzo de uno solo.
+     *  - `travel`: el primer registro, que ya trae lo acumulado hasta ese periodo (no el esfuerzo de uno solo).
+     *  - `slow`: menos de la mitad de lo habitual (a pulso, paso a paso); `steady`: hasta 1,25 veces lo habitual (paso firme);
+     *    `fast`: hasta 2,5 veces (buen ritmo); `leap`: más que eso (un gran salto). Sin paso habitual todo avance es `steady`.
      * Los umbrales son una propuesta del desarrollo, no del documento de análisis.
      */
-    public static function pace(int $change, bool $first, float $expected): string
+    public static function pace(int $change, bool $first, ?float $habitual): string
     {
         if ($change === 0) {
             return 'rest';
@@ -384,14 +584,18 @@ class Mountain
             return 'setback';
         }
 
-        if ($first && $change > 1.25 * $expected) {
+        if ($first) {
             return 'travel';
         }
 
+        if ($habitual === null || $habitual <= 0) {
+            return 'steady';
+        }
+
         return match (true) {
-            $change < 0.5 * $expected => 'slow',
-            $change <= 1.25 * $expected => 'steady',
-            $change < 2.5 * $expected => 'fast',
+            $change < 0.5 * $habitual => 'slow',
+            $change <= 1.25 * $habitual => 'steady',
+            $change < 2.5 * $habitual => 'fast',
             default => 'leap',
         };
     }
@@ -416,7 +620,7 @@ class Mountain
     }
 
     /** Lo que el dibujo cuenta, dicho con palabras para quien no lo ve. */
-    private static function summary(array $stops, array $camps = []): string
+    private static function summary(array $stops, array $camps = [], array $flags = []): string
     {
         if ($stops === []) {
             return 'Aún no hay registros académicos a su nombre: la cima del plan se ve, pero el camino todavía no.';
@@ -437,6 +641,10 @@ class Mountain
         foreach ($camps as $camp) {
             $meta = self::CAMPS[$camp['key']];
             $text .= sprintf(' Su %s %s; un campamento marca el %d %% del plan, lo que llevaba al empezar.', $meta['name'], $meta[$camp['state'] === 'current' ? 'current' : 'done'], $camp['p']);
+        }
+
+        if ($flags !== []) {
+            $text .= ' Logros en el camino: '.implode('; ', array_map(fn (array $flag) => $flag['label'].($flag['period'] ? ' ('.$flag['period'].')' : ''), $flags)).'.';
         }
 
         if ($last['p'] >= 100) {

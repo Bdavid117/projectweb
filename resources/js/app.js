@@ -77,7 +77,7 @@ Alpine.data('cohortMap', (config) => {
     let replayTimer = null; // el reloj que pasa de un periodo al siguiente al reproducir
     let replayDone = null; // quita data-replay cuando termina de deslizarse de vuelta a hoy
     let printHandler = null;
-    let bars = []; // las marcas de avance esperado de cada fila, con su valor de hoy y el de cada periodo
+    let bars = []; // las marcas del avance típico de cada fila, con su valor de hoy y el de cada periodo
     let items = []; // un registro por estudiante, leído una vez del DOM (los puntos traen sus datos en data-*)
     let found = null; // el estudiante ubicado con la búsqueda: nunca se esconde dentro de una burbuja
     let grouped = new Set(); // puntos escondidos por una burbuja
@@ -249,7 +249,7 @@ Alpine.data('cohortMap', (config) => {
                     el,
                     trail: before && before.classList.contains('cohort-trail') ? before : null,
                     id: d.id, name: d.name, code: d.code, cohort: d.cohort, url: el.getAttribute('href') || '',
-                    pct: Number(d.pct), expected: Number(d.expected || 0), behind: el.hasAttribute('data-behind'),
+                    pct: Number(d.pct), typical: d.typical === undefined ? null : Number(d.typical), below: el.hasAttribute('data-below'),
                     prev: d.prev === undefined ? null : Number(d.prev),
                     papa: d.papa, papaNum: Number.isNaN(papaNum) ? -1 : papaNum, papaLow: d.papaLow === '1',
                     state: d.state, alerts: Number(d.alerts || 0), note: d.note, last: d.last || '', lastKey: dateKey(d.last),
@@ -262,8 +262,9 @@ Alpine.data('cohortMap', (config) => {
                 item.haystack = fold(`${item.name} ${item.code} ${item.cohort}`);
                 return item;
             });
-            bars = [...this.$root.querySelectorAll('[data-e-by]')].map((el) => ({
-                el, now: el.style.getPropertyValue('--e').trim(), by: el.dataset.eBy.split(',').map(Number),
+            // Una cohorte con pocos activos en un periodo viejo no tiene referencia ese periodo (valor vacío = null): la raya se desvanece.
+            bars = [...this.$root.querySelectorAll('[data-typ-by]')].map((el) => ({
+                el, now: el.style.getPropertyValue('--typ').trim(), by: el.dataset.typBy.split(',').map((v) => (v === '' ? null : Number(v))),
             }));
         },
 
@@ -507,7 +508,7 @@ Alpine.data('cohortMap', (config) => {
         },
 
         // ---------- Recorrido por los periodos ----------
-        // Solo mueve --px y --e (el CSS las desliza con una transición) y esconde a quien aún no tenía registro. NO toca item.pct, data-pct ni las
+        // Solo mueve --px y --typ (el CSS las desliza con una transición) y esconde a quien aún no tenía registro. NO toca item.pct, data-pct ni las
         // etiquetas: la tabla, el CSV, la búsqueda, el resumen y las burbujas siguen viendo el avance de hoy. Al llegar al último periodo (hoy) o al
         // interrumpirse se restaura lo que pintó el servidor: el último valor de cada serie ES su avance de hoy.
         last() {
@@ -546,7 +547,11 @@ Alpine.data('cohortMap', (config) => {
                 item.el.style.setProperty('--px', where);
                 item.el.style.setProperty('--edge', where >= 100 ? 1 : (where <= 0 ? -1 : 0));
             }
-            for (const bar of bars) bar.el.style.setProperty('--e', at === last ? bar.now : bar.by[at]);
+            for (const bar of bars) {
+                const value = at === last ? bar.now : bar.by[at];
+                bar.el.toggleAttribute('data-away', value === null || value === undefined);
+                if (value !== null && value !== undefined) bar.el.style.setProperty('--typ', value);
+            }
             if (at === last) {
                 const done = () => this.$root.removeAttribute('data-replay');
                 if (instant) done(); else replayDone = setTimeout(done, 750);
@@ -670,15 +675,16 @@ Alpine.data('cohortMap', (config) => {
             const papas = here.filter((item) => item.papaNum >= 0);
             const mean = (list, key) => list.reduce((sum, item) => sum + item[key], 0) / list.length;
             const count = (tag) => here.filter((item) => item.tags.includes(tag)).length;
+            const typical = (config.typical || [])[this.row];
             this.summary = {
                 label: config.labels[this.row],
                 stats: [
                     { label: 'Estudiantes', value: String(here.length) },
                     { label: 'Avance medio', value: `${Math.round(mean(here, 'pct'))} %` },
-                    { label: 'Avance esperado', value: `${here[0].expected} %` },
+                    { label: 'Avance típico', value: typical === null || typical === undefined ? '—' : `${typical} %` },
                     { label: 'PAPA medio', value: papas.length ? decimal(mean(papas, 'papaNum')) : '—' },
                     { label: 'En riesgo', value: String(count('en-riesgo')) },
-                    { label: 'Rezagados', value: String(count('rezagado')) },
+                    { label: 'Por debajo de su cohorte', value: String(count('bajo-cohorte')) },
                     { label: 'Con alerta', value: String(count('con-alerta')) },
                 ],
             };
@@ -761,22 +767,23 @@ Alpine.data('cohortMap', (config) => {
             const key = this.sortKey;
             const text = (value) => String(value ?? '');
             const sorted = items.filter((item) => item.on).sort((a, b) => {
-                const x = a[key];
-                const y = b[key];
+                // Sin referencia (null) va primero al ordenar de menor a mayor.
+                const x = key === 'typical' ? (a.typical ?? -1) : a[key];
+                const y = key === 'typical' ? (b.typical ?? -1) : b[key];
                 const order = typeof x === 'number' && typeof y === 'number' ? x - y : text(x).localeCompare(text(y), 'es');
                 return (order || a.name.localeCompare(b.name, 'es')) * (order ? this.sortDir : 1);
             });
             this.tableTotal = sorted.length;
-            this.tableRows = sorted.slice(0, TABLE_MAX).map(({ id, name, code, cohort, pct, expected, papa, papaLow, state, alerts, last, url }) => ({ id, name, code, cohort, pct, expected, papa, papaLow, state, alerts, last, url }));
+            this.tableRows = sorted.slice(0, TABLE_MAX).map(({ id, name, code, cohort, pct, typical, papa, papaLow, state, alerts, last, url }) => ({ id, name, code, cohort, pct, typical, papa, papaLow, state, alerts, last, url }));
         },
 
         // ---------- Exportar ----------
         // Se genera en el navegador con lo que ya está en pantalla: no pasa por el servidor, así que no queda registro en la bitácora.
         exportCsv(list = items.filter((item) => item.on), name = 'estudiantes') {
             if (!list.length) { this.note = 'No hay estudiantes para exportar.'; return; }
-            const head = ['Código', 'Nombre', 'Cohorte', 'Avance del plan (%)', 'Avance esperado (%)', 'PAPA', 'Estado', 'Alertas abiertas', 'Última tutoría', 'Marcas'];
+            const head = ['Código', 'Nombre', 'Cohorte', 'Avance del plan (%)', 'Avance típico de la cohorte (%)', 'PAPA', 'Estado', 'Alertas abiertas', 'Última tutoría', 'Marcas'];
             const rows = list.map((i) => [
-                i.code, i.name, i.cohort, i.pct, i.expected, i.papa, i.state, i.alerts, i.last || 'Sin tutorías',
+                i.code, i.name, i.cohort, i.pct, i.typical ?? '', i.papa, i.state, i.alerts, i.last || 'Sin tutorías',
                 i.tags.map((t) => config.kinds[t]).filter(Boolean).join(', '),
             ]);
             // BOM y «;» para que Excel en español lo abra con tildes y en columnas.
@@ -852,7 +859,7 @@ Alpine.data('cohortMap', (config) => {
                 url: dot.getAttribute('href') || '#',
                 name: d.name, code: d.code, cohort: d.cohort, pct: Number(d.pct), papa: d.papa, papaLow: d.papaLow === '1',
                 state: d.state, alerts: Number(d.alerts), note: d.note,
-                expected: Number(d.expected || 0), behind: dot.hasAttribute('data-behind'),
+                typical: d.typical === undefined ? null : Number(d.typical), below: dot.hasAttribute('data-below'),
                 prev: d.prev === undefined ? null : Number(d.prev), last: d.last || '',
                 extras: d.tags.split(' ').filter((t) => t && !own.includes(t) && t !== 'con-alerta').map((t) => config.kinds[t] || t),
             };
@@ -919,6 +926,7 @@ Alpine.data('mountain', (config) => ({
         const fog = find('[data-mtn-fog]');
         const traveled = find('[data-mtn-traveled]');
         const burst = find('[data-mtn-burst]');
+        const sun = find('[data-mtn-sun]');
         const pct = find('[data-mtn-pct]');
         const term = find('[data-mtn-term]');
         const note = find('[data-mtn-note]');
@@ -934,8 +942,9 @@ Alpine.data('mountain', (config) => ({
         const span = config.base - config.top;
         const markers = [...root.querySelectorAll('[data-mtn-stop]')];
         const markerFor = (index) => markers.find((marker) => Number(marker.getAttribute('data-mtn-stop')) === index);
-        // Los campamentos van encima de la niebla: se destapan cuando la figura llega a su altura (y nunca están más arriba que la figura final).
-        const camps = [...root.querySelectorAll('[data-mtn-camp]')].map((el) => ({ el, y: Number(el.getAttribute('data-y')) }));
+        // Los campamentos y los banderines de logro van encima de la niebla: se destapan cuando la figura llega a su altura (y nunca están más
+        // arriba que la figura final).
+        const camps = [...root.querySelectorAll('[data-mtn-camp], [data-mtn-flag]')].map((el) => ({ el, y: Number(el.getAttribute('data-y')) }));
 
         // Lo que pintó el servidor: al final se devuelve exactamente esto.
         const final = {
@@ -947,6 +956,8 @@ Alpine.data('mountain', (config) => ({
             term: term.textContent,
             note: note ? note.textContent : '',
             pose: climber.getAttribute('data-pose'),
+            sun: sun ? sun.getAttribute('transform') : null,
+            sky: root.getAttribute('data-sky'),
         };
         // En la cima el servidor pinta a la figura de frente y con el gorro en alto (pose «cheer»): ese es el estado final.
         const summit = final.pose === 'cheer';
@@ -963,6 +974,17 @@ Alpine.data('mountain', (config) => ({
             return (low + high) / 2;
         };
 
+        // La luz del día: el sol sale entre las nubes y sube con el avance (mismas fórmulas que App\Support\Mountain::sun y ::sky); la franja
+        // del cielo cambia al cruzar 25, 50 y 75 %.
+        const skyFor = (percent) => config.sky.reduce((name, [from, key]) => (percent >= from ? key : name), config.sky[0][1]);
+        const light = (share) => {
+            if (!config.sun) return;
+            const { x0, x1, y0, y1 } = config.sun;
+            if (sun) sun.setAttribute('transform', `translate(${(x0 + (x1 - x0) * share).toFixed(1)} ${(y0 + (y1 - y0) * Math.sin(share * Math.PI / 2)).toFixed(1)})`);
+            const band = skyFor(Math.round(share * 100));
+            if (root.getAttribute('data-sky') !== band) root.setAttribute('data-sky', band);
+        };
+
         const render = (length, direction) => {
             const point = trail.getPointAtLength(length);
             climber.setAttribute('transform', `translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})`);
@@ -970,6 +992,7 @@ Alpine.data('mountain', (config) => ({
             fog.setAttribute('transform', `translate(0 ${(point.y - config.lead).toFixed(1)})`);
             traveled.setAttribute('stroke-dasharray', `${(length / total * 100).toFixed(2)} 100`);
             pct.textContent = String(Math.max(0, Math.round((config.base - point.y) / span * 100)));
+            light(Math.max(0, Math.min(1, (config.base - point.y) / span)));
             camps.forEach((camp) => { camp.el.style.opacity = point.y <= camp.y + 1 ? '' : '0'; });
         };
 
@@ -1082,6 +1105,8 @@ Alpine.data('mountain', (config) => ({
             climber.removeAttribute('data-pace');
             if (burst) burst.removeAttribute('data-on');
             if (final.pose) climber.setAttribute('data-pose', final.pose); else climber.removeAttribute('data-pose');
+            if (sun && final.sun) sun.setAttribute('transform', final.sun);
+            if (final.sky) root.setAttribute('data-sky', final.sky);
             root.removeAttribute('data-celebrate');
             this.frame = null;
         };

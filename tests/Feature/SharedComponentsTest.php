@@ -173,7 +173,7 @@ class SharedComponentsTest extends TestCase
     {
         $history = [['period' => '2025-2', 'advance' => 43], ['period' => '2026-2', 'advance' => 72]];
         $camps = [['key' => 'practica', 'state' => 'current', 'p' => 43], ['key' => 'trabajo', 'state' => 'done', 'p' => 43]];
-        $html = Blade::render('<x-mountain :view="$view" />', ['view' => Mountain::build($history, 10, $camps)]);
+        $html = Blade::render('<x-mountain :view="$view" />', ['view' => Mountain::build($history, $camps)]);
 
         $this->assertGreaterThan(strpos($html, 'data-mtn-fog'), strpos($html, 'data-mtn-camp="practica"'), 'Los campamentos van encima de la niebla: si no, esta les tapa el banderín.');
         $this->assertLessThan(strpos($html, 'data-mtn-climber'), strpos($html, 'data-mtn-camp="trabajo"'), 'Y debajo de la figura.');
@@ -188,7 +188,7 @@ class SharedComponentsTest extends TestCase
 
     public function test_a_summit_with_camps_keeps_the_celebration_and_the_camps_below_it(): void
     {
-        $view = Mountain::build([['period' => '2025-2', 'advance' => 58], ['period' => '2026-2', 'advance' => 100]], 10, [
+        $view = Mountain::build([['period' => '2025-2', 'advance' => 58], ['period' => '2026-2', 'advance' => 100]], [
             ['key' => 'practica', 'state' => 'done', 'p' => 58], ['key' => 'trabajo', 'state' => 'done', 'p' => 58],
         ]);
         $html = Blade::render('<x-mountain :view="$view" />', ['view' => $view]);

@@ -31,12 +31,15 @@ class ProgramMetrics
         'con-alerta' => 'Con alerta',
         'en-practica' => 'En práctica',
         'trabajo-de-grado' => 'Trabajo de grado',
-        'rezagado' => 'Rezagados',
+        'bajo-cohorte' => 'Por debajo de su cohorte',
         'sin-tutoria' => 'Sin tutoría reciente',
         'intercambio' => 'Intercambio',
         'egresado' => 'Egresados',
         'cima' => 'Llegaron a la cima',
     ];
+
+    /** Estados que se miden contra el resto de su cohorte: quien está de intercambio o ya egresó no tiene un «atraso» ni una «tutoría pendiente» que señalar. */
+    private const MEASURED = ['activo', 'en_riesgo'];
 
     private ?AcademicTerm $term = null;
 
@@ -206,11 +209,15 @@ class ProgramMetrics
         $previous = $term ? AcademicRecord::previousFor($students->pluck('student_id')->all(), $term) : collect();
         ['periods' => $periods, 'series' => $series] = $this->replaySeries($students->pluck('student_id')->all(), $term);
 
+        $reference = $this->cohortReference($students, $series, $periods);
+
         $rows = $students->groupBy('year')->map(fn ($group, $year) => [
             'label' => (string) $year,
-            'expected' => $this->expectedProgress($term, $year.'-1.5'),
-            'expectedAt' => array_map(fn (string $code) => $this->expectedAt($code, $year.'-1.5'), $periods),
-            'dots' => $group->map(function ($row) use ($openAlerts, $inPractice, $inThesis, $term, $tutored, $lastTutorship, $staleDays, $previous, $series, $periods) {
+            // Lo típico de la cohorte (null si no hay suficientes activos para decirlo), en cada periodo del recorrido y cuántos activos lo sostienen.
+            'typical' => $reference[$year]['typical'] ?? null,
+            'typicalAt' => $reference[$year]['typicalAt'] ?? [],
+            'peers' => $reference[$year]['peers'] ?? 0,
+            'dots' => $group->map(function ($row) use ($openAlerts, $inPractice, $inThesis, $reference, $tutored, $lastTutorship, $staleDays, $previous, $series, $periods) {
                 $pct = self::percent($row->porcentaje_avance);
                 $alerts = $openAlerts->get($row->student_id, collect());
                 $alert = $alerts->isNotEmpty();
@@ -220,13 +227,13 @@ class ProgramMetrics
                 $inPractice->has($row->student_id) && $tags[] = 'en-practica';
                 $inThesis->has($row->student_id) && $tags[] = 'trabajo-de-grado';
 
-                // Los de intercambio o egresados no se miden contra el plan: no hay «atraso» ni «sin tutoría» que señalar.
-                $measured = in_array($row->estado, ['activo', 'en_riesgo'], true);
-                $expected = $this->expectedProgress($term, (string) $row->cohorte);
-                $behind = $measured && $pct < $expected - (int) config('program.lag_margin');
+                // Los de intercambio o egresados no se miden contra su cohorte: no hay «por debajo» ni «sin tutoría» que señalar.
+                $measured = in_array($row->estado, self::MEASURED, true);
+                $typical = $measured ? ($reference[$row->year]['typical'] ?? null) : null;
+                $below = $typical !== null && $pct < $typical - (int) config('program.cohort_gap');
                 $last = $lastTutorship->get($row->student_id);
                 $quiet = $measured && $tutored->has($row->student_id) && ($last === null || now()->diffInDays($last, false) < -$staleDays);
-                $behind && $tags[] = 'rezagado';
+                $below && $tags[] = 'bajo-cohorte';
                 $quiet && $tags[] = 'sin-tutoria';
 
                 // Llegó a la cima este periodo: ya está en el 100 % y el periodo anterior con registro estaba por debajo. Quien aparece por primera vez
@@ -248,8 +255,8 @@ class ProgramMetrics
                     'alert' => $alert,
                     'alerts' => $alerts->count(),
                     'alertNote' => $alerts->first()?->detalle,
-                    'expected' => $expected,
-                    'behind' => $behind,
+                    'typical' => $typical,
+                    'below' => $below,
                     'prevPct' => $before ? self::percent($before->porcentaje_avance) : null,
                     // Su avance en cada periodo (el último valor conocido; null = aún sin registro). Siempre termina en el avance de hoy.
                     'hist' => $periods ? [...array_slice($series->get($row->student_id) ?? array_fill(0, count($periods), null), 0, -1), $pct] : null,
@@ -337,25 +344,48 @@ class ProgramMetrics
     }
 
     /**
-     * Avance del plan que se esperaría hoy de una cohorte: semestres transcurridos entre su ingreso y el periodo vigente, sobre los semestres del plan
-     * (config `plan_semesters`, un supuesto). Se calcula con los códigos de periodo («2026-2»), no con la fecha del día. Acepta «2021-1.5» para la
-     * fila de un año, que reúne a las cohortes -1 y -2.
+     * Lo típico de cada cohorte (año de ingreso): la MEDIANA del avance de quienes siguen activos, hoy y en cada periodo del recorrido. No hay una
+     * duración del plan de por medio: hay quien termina en diez semestres y quien tarda bastantes más, así que cada cohorte se compara con sí misma.
+     *
+     * Se usa la misma población para hoy y para todos los periodos (los activos de hoy; los egresados en el 100 % subirían la mediana de una cohorte
+     * antigua y señalarían a todos los que quedan), y solo estudiantes que el mapa ya trae: un profesor nunca recibe un agregado de personas que no
+     * ve. Con menos de `program.cohort_reference_min` activos (con registro, en el caso de un periodo pasado) no se dice nada: la mediana de una o
+     * dos personas no es «lo típico» de nadie. El último valor de `typicalAt` coincide siempre con `typical`.
+     *
+     * @param  Collection<int, object>  $students
+     * @param  Collection<int, list<int|null>>  $series
+     * @param  list<string>  $periods
+     * @return array<string, array{typical: ?int, typicalAt: list<?int>, peers: int}> por año de ingreso
      */
-    private function expectedProgress(?AcademicTerm $term, string $cohort): int
+    private function cohortReference(Collection $students, Collection $series, array $periods): array
     {
-        return $term ? $this->expectedAt((string) $term->codigo, $cohort) : 0;
-    }
+        $min = max(1, (int) config('program.cohort_reference_min'));
+        $last = count($periods) - 1;
+        $median = function (array $values) use ($min): ?int {
+            if (count($values) < $min) {
+                return null;
+            }
 
-    /** Lo mismo que {@see expectedProgress()}, pero medido en un periodo cualquiera («2024-1»), no solo el vigente. */
-    private function expectedAt(string $termCode, string $cohort): int
-    {
-        if (! preg_match('/^(\d{4})-(\d(?:\.\d)?)$/', $cohort, $in) || ! preg_match('/^(\d{4})-(\d)$/', $termCode, $now)) {
-            return 0;
-        }
+            sort($values);
+            $middle = intdiv(count($values), 2);
 
-        $elapsed = ((int) $now[1] - (int) $in[1]) * 2 + ((int) $now[2] - (float) $in[2]);
+            return (int) round(count($values) % 2 ? $values[$middle] : ($values[$middle - 1] + $values[$middle]) / 2);
+        };
 
-        return (int) round(max(0, min(1, $elapsed / max(1, (int) config('program.plan_semesters')))) * 100);
+        return $students->filter(fn ($row) => in_array($row->estado, self::MEASURED, true))->groupBy('year')->map(function ($group) use ($series, $periods, $last, $median) {
+            $today = $group->map(fn ($row) => self::percent($row->porcentaje_avance))->all();
+
+            return [
+                'typical' => $median($today),
+                'typicalAt' => array_map(
+                    fn (int $at) => $at === $last
+                        ? $median($today)
+                        : $median($group->map(fn ($row) => ($series->get($row->student_id) ?? [])[$at] ?? null)->filter(fn ($value) => $value !== null)->all()),
+                    array_keys($periods),
+                ),
+                'peers' => count($today),
+            ];
+        })->all();
     }
 
     private function recentActivity(?array $ids): array

@@ -5,10 +5,12 @@ return [
     'papa_alert' => 3.0,
     // Días sin una tutoría para considerar que un estudiante acompañado está «sin tutoría reciente» (mapa del panel y Mis asesorías).
     'tutorship_stale_days' => 90,
-    // Semestres del plan de estudios. SUPUESTO del desarrollo (el análisis solo fija 160 créditos): con él se calcula el avance esperado.
-    'plan_semesters' => 10,
-    // Puntos de avance por debajo de lo esperado a partir de los cuales alguien se considera «rezagado» (margen de lo razonable: el plan no es lineal).
-    'lag_margin' => 15,
+    // Referencia del mapa del panel: el avance TÍPICO (la mediana) de quienes siguen activos de cada año de ingreso. No se supone cuántos semestres dura
+    // el plan (10 es lo recomendado, pero muchos tardan bastantes más): cada cohorte se compara con sí misma. Ambos valores son PROPUESTA del desarrollo.
+    // Estudiantes activos que hacen falta en una cohorte (dentro de lo que el usuario ve en el mapa) para calcular la referencia; con menos no hay línea ni señal.
+    'cohort_reference_min' => 5,
+    // Puntos de avance por debajo de lo típico de su cohorte a partir de los cuales alguien se señala como «por debajo de su cohorte».
+    'cohort_gap' => 15,
     'page_size' => 8,
     'total_credits' => 160,
     'tutorship_edit_hours' => 24,

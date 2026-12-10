@@ -26,8 +26,9 @@ class MountainAssetsTest extends TestCase
     public function test_nodes_that_javascript_positions_never_carry_a_css_animation(): void
     {
         foreach (explode("\n", $this->view()) as $line) {
-            if (preg_match('/data-mtn-(climber|flip|fog)\b/', $line)) {
-                $this->assertDoesNotMatchRegularExpression('/mtn-(leg|flag|drift|cheerfig|cap|cf)\b/', $line, 'Una animación CSS con transform reemplaza al atributo transform: JavaScript y CSS no comparten nodo.');
+            if (preg_match('/data-mtn-(climber|flip|fog|sun|flag|camp)\b/', $line)) {
+                preg_match('/\bclass="([^"]*)"/', $line, $class);
+                $this->assertDoesNotMatchRegularExpression('/\bmtn-(leg|flag|drift|cheerfig|cap|cf)\b/', $class[1] ?? '', 'Una animación CSS con transform reemplaza al atributo transform: JavaScript y CSS no comparten nodo.');
             }
         }
     }
@@ -162,5 +163,56 @@ class MountainAssetsTest extends TestCase
         $this->assertStringContainsString("window.matchMedia('print')", $script, 'Los navegadores sin beforeprint lo notan por el cambio de medio.');
         $this->assertStringContainsString("window.removeEventListener('beforeprint', settle)", $script, 'Al destruir el componente se quita el oyente.');
         $this->assertGreaterThan(strpos($script, 'const finish = () => {'), strpos($script, "window.addEventListener('beforeprint', settle)"), 'finish se declara antes de usarse (si no, el script se cae al iniciar).');
+    }
+
+    public function test_the_sun_the_flags_and_the_sky_are_moved_by_the_script_and_restored_to_what_the_server_drew(): void
+    {
+        $script = $this->script();
+
+        foreach (['final.sun', 'final.sky'] as $restored) {
+            $this->assertStringContainsString($restored, $script, "Debe restaurar {$restored} al terminar o al imprimir.");
+        }
+        $this->assertStringContainsString('[data-mtn-camp], [data-mtn-flag]', $script, 'Los banderines se destapan como los campamentos y se restauran con ellos.');
+        $this->assertMatchesRegularExpression('/const finish = \(\) => \{.*?camps\.forEach\(\(camp\) => \{ camp\.el\.style\.opacity = \x27\x27; \}\);.*?final\.sun.*?final\.sky/s', $script);
+        $this->assertStringContainsString("root.setAttribute('data-sky', band)", $script);
+    }
+
+    public function test_the_script_draws_the_sun_with_the_same_formula_as_the_server_and_takes_its_numbers_from_the_config(): void
+    {
+        $script = $this->script();
+        $view = $this->view();
+
+        $this->assertStringContainsString("'sun' => \\App\\Support\\Mountain::SUN", $view);
+        $this->assertStringContainsString("'sky' => \\App\\Support\\Mountain::SKY_BANDS", $view);
+        $this->assertStringContainsString('const { x0, x1, y0, y1 } = config.sun', $script);
+        $this->assertStringContainsString('x0 + (x1 - x0) * share', $script, 'La abscisa es lineal con el avance (Mountain::sun).');
+        $this->assertStringContainsString('y0 + (y1 - y0) * Math.sin(share * Math.PI / 2)', $script, 'La ordenada sube rápido al principio y despacio al final (Mountain::sun).');
+        $this->assertStringContainsString('config.sky.reduce', $script, 'Las franjas salen de Mountain::SKY_BANDS, no de números repetidos en el script.');
+    }
+
+    public function test_every_sky_band_the_server_can_return_has_its_own_light_and_the_sun_waits_for_the_script(): void
+    {
+        $css = file_get_contents(dirname(__DIR__, 2).'/resources/css/app.css');
+
+        foreach (array_column(Mountain::SKY_BANDS, 1) as $band) {
+            $this->assertMatchesRegularExpression('/\.mtn\[data-sky="'.$band.'"\] \.mtn-sky-warm \{ opacity: [0-9.]+; \}/', $css, "La franja «{$band}» necesita su luz en CSS.");
+        }
+        $this->assertMatchesRegularExpression('/\.mtn-sky-warm \{[^}]*transition: opacity/', $css, 'El cambio de franja se desvanece.');
+        $this->assertMatchesRegularExpression('/\.mtn-live, \.mtn-lean, \.mtn-sky-warm \{ transition: none; \}/', $css, 'Con «reducir movimiento» el cielo cambia sin transición.');
+        $this->assertMatchesRegularExpression('/data-mtn-sun class="mtn-live"/', $this->view(), 'Hasta que el script lo coloca al inicio, el sol no se ve (si no, saltaría de su sitio final al de partida).');
+        $this->assertSame([], array_values(array_intersect(array_column(Mountain::SKY_BANDS, 1), ['noche', 'ocaso', 'atardecer', 'crepusculo', 'dusk', 'night'])), 'La cima se alcanza a plena luz: ninguna franja anochece.');
+    }
+
+    public function test_the_flags_use_the_stream_shapes_tokens_and_never_the_alert_colour(): void
+    {
+        $view = $this->view();
+        preg_match('/@foreach\(\$view\[\x27flags\x27\] as \$flag\)\s*<g data-mtn-flag.*?@endforeach/s', $view, $flags);
+
+        $this->assertNotEmpty($flags, 'La vista dibuja un banderín por logro.');
+        $this->assertStringContainsString('class="mtn-live"', $flags[0], 'Van encima de la niebla y el script los destapa a su altura.');
+        $this->assertStringContainsString('data-y=', $flags[0]);
+        $this->assertStringContainsString('var(--trz-hilo)', $flags[0], 'Círculo azul = académico.');
+        $this->assertStringContainsString('var(--trz-hito)', $flags[0], 'Rombo ámbar = experiencias.');
+        $this->assertStringNotContainsString('trz-alerta', $flags[0]);
     }
 }
